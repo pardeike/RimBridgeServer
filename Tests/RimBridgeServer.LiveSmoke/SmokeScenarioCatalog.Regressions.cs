@@ -516,7 +516,9 @@ internal static partial class SmokeScenarioCatalog
 
         var cell = await FindAcceptedArchitectPlacementCellAsync(context, Step("find_cell"), siblingId, colonists, blocked, cancellationToken, minRadius: 20, maxRadius: 34);
         var before = await CallAsync("cell_before", "rimworld/get_cell_info", new { x = cell.X, z = cell.Z }, "Reading the cell before the floor");
-        var terrainBefore = JsonNodeHelpers.ReadString(before, "cell", "terrainDefName");
+        // A floor goes over the natural terrain. On a cell that has a floor already, that is the floor's under terrain.
+        var underBefore = JsonNodeHelpers.ReadString(before, "cell", "underTerrainDefName");
+        var terrainBefore = string.IsNullOrEmpty(underBefore) ? JsonNodeHelpers.ReadString(before, "cell", "terrainDefName") : underBefore;
 
         // A live map click with the dropdown child selected. A selected dropdown would throw NotImplementedException.
         await CallAsync("reselect", "rimworld/select_architect_designator", new { designatorId = siblingId }, "Selecting the second floor again");
@@ -594,9 +596,9 @@ internal static partial class SmokeScenarioCatalog
             .FirstOrDefault(entry => JsonNodeHelpers.ReadString(entry, "AssemblyName") == "RimBridgeFixture.BridgeTools")
             ?? throw new InvalidOperationException("This scenario needs the test fixture. Run scripts/deploy-live-fixture.sh --mods-dir <test game Mods> and activate brrainz.rimbridgefixture in the test game's mod list.");
         if (JsonNodeHelpers.ReadString(diagnostic, "Status") != "registered"
-            || JsonNodeHelpers.ReadInt32(diagnostic, "ToolCount") != 13
+            || JsonNodeHelpers.ReadInt32(diagnostic, "ToolCount") != 16
             || JsonNodeHelpers.ReadArray(diagnostic, "Warnings").All(warning => (warning?.GetValue<string>() ?? string.Empty).Contains("UsesMissingType", StringComparison.Ordinal) == false))
-            throw new InvalidOperationException($"The fixture companion must register its 13 loadable tools and warn about UsesMissingType: {diagnostic.ToJsonString()}");
+            throw new InvalidOperationException($"The fixture companion must register its 16 loadable tools and warn about UsesMissingType: {diagnostic.ToJsonString()}");
 
         // Arrays, typed lists and request classes arrive as JSON lists and objects.
         var names = await CallAsync("echo_names", "fixture/echo_names", new { names = new[] { "a", "b" } }, "Calling a tool with a string array");

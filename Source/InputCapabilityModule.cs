@@ -72,9 +72,9 @@ internal sealed class InputCapabilityModule
         return RimBridgeUiWorkbench.GetUiLayoutResponse(surfaceId, timeoutMs, includeOffscreen, offset);
     }
 
-    public object ClickUiTarget(string targetId, int timeoutMs = 2000)
+    public object ClickUiTarget(string targetId, int timeoutMs = 2000, string button = "left", string modifiers = null)
     {
-        return RimBridgeUiWorkbench.ClickUiTargetResponse(targetId, timeoutMs);
+        return RimBridgeUiWorkbench.ClickUiTargetResponse(targetId, timeoutMs, button, modifiers);
     }
 
     public object ScrollUiTarget(string targetId, float deltaY = 0f, float deltaX = 0f, float? targetY = null, float? targetX = null, int timeoutMs = 2000)
@@ -118,8 +118,18 @@ internal sealed class InputCapabilityModule
         return RimBridgeUiWorkbench.SetTextFieldResponse(targetId, text, mode, charsPerSecond, jitterPercent, clearFirst, controlName, timeoutMs);
     }
 
-    public object PressKey(string key, string character = null, string modifiers = null, int timeoutMs = 2000)
+    public object PressKey(string key, string character = null, string modifiers = null, int timeoutMs = 2000, string surfaceId = null)
     {
-        return RimWorldSyntheticInput.PressKeyResponse(key, character, modifiers, timeoutMs);
+        return RimWorldSyntheticInput.PressKeyResponse(key, character, modifiers, timeoutMs, surfaceId);
+    }
+
+    public object SetSliderValue(string targetId, float value, int timeoutMs = 2000)
+    {
+        return RimBridgeUiWorkbench.SetSliderValueResponse(targetId, value, timeoutMs);
+    }
+
+    public object ClickUiPoint(string targetId, float? x = null, float? y = null, string button = "left", string modifiers = null, int timeoutMs = 2000)
+    {
+        return RimBridgeUiWorkbench.ClickUiPointResponse(targetId, x, y, button, modifiers, timeoutMs);
     }
 }

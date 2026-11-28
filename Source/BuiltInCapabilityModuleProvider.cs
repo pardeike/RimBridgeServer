@@ -330,6 +330,8 @@ internal sealed class BuiltInCapabilityModuleProvider : IRimBridgeCapabilityProv
             "rimworld/set_text_field" => CapabilityExecutionKind.BackgroundObserved,
             "rimworld/press_key" => CapabilityExecutionKind.BackgroundObserved,
             "rimworld/scroll_ui_target" => CapabilityExecutionKind.BackgroundObserved,
+            "rimworld/set_slider_value" => CapabilityExecutionKind.BackgroundObserved,
+            "rimworld/click_ui_point" => CapabilityExecutionKind.BackgroundObserved,
             "rimworld/set_hover_target" => CapabilityExecutionKind.BackgroundObserved,
             "rimworld/clear_hover_target" => CapabilityExecutionKind.BackgroundObserved,
             "rimworld/open_context_menu" => CapabilityExecutionKind.BackgroundObserved,

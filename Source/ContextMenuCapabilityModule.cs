@@ -522,7 +522,7 @@ internal sealed class ContextMenuCapabilityModule
         return true;
     }
 
-    private static bool TryParseMouseButton(string button, out int parsedButton, out string normalizedButton)
+    internal static bool TryParseMouseButton(string button, out int parsedButton, out string normalizedButton)
     {
         normalizedButton = (button ?? "right").Trim().ToLowerInvariant();
         switch (normalizedButton)

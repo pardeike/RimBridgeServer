@@ -754,7 +754,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("UI And Input", "Capture a generic structured layout snapshot of the current dialogs, windows, main tabs, dynamic inspect tab strip, or selected gizmo grid, including actionable controls, crop-ready screen rects, and scroll-view metadata")]
-    [Tool("rimworld/get_ui_layout", Description = "Capture a generic structured layout snapshot of the current dialogs, windows, main tabs, dynamic inspect tab strip, or selected gizmo grid, including actionable controls, crop-ready screen rects, and scroll-view metadata", ResultDescription = "A structured layout snapshot for the requested surface, including ui-surface and ui-element target ids that can be passed to rimworld/take_screenshot, rimworld/click_ui_target, rimworld/scroll_ui_target, or rimworld/set_hover_target.")]
+    [Tool("rimworld/get_ui_layout", Description = "Capture a generic structured layout snapshot of the current dialogs, windows, main tabs, dynamic inspect tab strip, or selected gizmo grid, including actionable controls, crop-ready screen rects, and scroll-view metadata", ResultDescription = "A structured layout snapshot for the requested surface, including ui-surface and ui-element target ids that can be passed to rimworld/take_screenshot, rimworld/click_ui_target, rimworld/scroll_ui_target, or rimworld/set_hover_target. An unlabelled control takes the text of a label inside it and reports labelInferred. A table cell without a label reports rowLabel and columnLabel. An icon button reports its texture as icon, and a slider reports its range. unlabelledActionableElementCount counts the actionable elements that have none of these labels and no icon.")]
     public object GetUiLayout(
         [ToolParameter(Description = "Optional surface target id such as a window target from rimworld/get_screen_targets, a main-tab target from rimworld/list_main_tabs, or selection-gizmos for the selected-pawn gizmo grid")] string surfaceId = null,
         [ToolParameter(Description = "Maximum time to wait for the requested UI surface to draw on screen")] int timeoutMs = 2000,
@@ -768,13 +768,15 @@ public class RimBridgeTools
     [Tool("rimworld/click_ui_target", Description = "Activate an actionable UI control target returned by rimworld/get_ui_layout on the next real draw frame", ResultDescription = "The click result. changed reports only window and main-tab changes. A control that changes a value in place, such as a quantity arrow, reports changed=false; read a fresh layout to see the new value.")]
     public object ClickUiTarget(
         [ToolParameter(Description = "Actionable ui-element target id returned by rimworld/get_ui_layout")] string targetId,
-        [ToolParameter(Description = "Maximum time to wait for the target control to be redrawn so the click can be injected")] int timeoutMs = 2000)
+        [ToolParameter(Description = "Maximum time to wait for the target control to be redrawn so the click can be injected")] int timeoutMs = 2000,
+        [ToolParameter(Description = "Mouse button: left, right or middle. The control and the code after it see this button, for example a right click that opens a menu")] string button = "left",
+        [ToolParameter(Description = "Modifier keys to hold, for example shift, ctrl or shift+ctrl. With the default key bindings, the game reads ctrl as 10x and shift as 100x quantity steps")] string modifiers = null)
     {
-        return InvokeAlias(Arguments((nameof(targetId), targetId), (nameof(timeoutMs), timeoutMs)));
+        return InvokeAlias(Arguments((nameof(targetId), targetId), (nameof(timeoutMs), timeoutMs), (nameof(button), button), (nameof(modifiers), modifiers)));
     }
 
     [ReadmeTool("UI And Input", "Write text into a text_field ui-element target returned by rimworld/get_ui_layout, either instantly or typed character by character through the live widget path")]
-    [Tool("rimworld/set_text_field", Description = "Write text into a text_field ui-element target returned by rimworld/get_ui_layout, either instantly or typed character by character through the live widget path. Only elements reported by widgets.text_field or gui.text_field can be driven; a single-line labelled entry also reports its input box as widgets.text_field, and multi-line text areas are not supported")]
+    [Tool("rimworld/set_text_field", Description = "Write text into a text_field ui-element target returned by rimworld/get_ui_layout, either instantly or typed character by character through the live widget path. The tool drives elements from widgets.text_field, gui.text_field and gui.text_area. A single-line labelled entry also reports its input box as a widgets.text_field element. Target that element")]
     public object SetTextField(
         [ToolParameter(Description = "text_field ui-element target id returned by rimworld/get_ui_layout")] string targetId,
         [ToolParameter(Description = "The text to enter")] string text,
@@ -788,15 +790,16 @@ public class RimBridgeTools
         return InvokeAlias(Arguments((nameof(targetId), targetId), (nameof(text), text), (nameof(mode), mode), (nameof(charsPerSecond), charsPerSecond), (nameof(jitterPercent), jitterPercent), (nameof(clearFirst), clearFirst), (nameof(controlName), controlName), (nameof(timeoutMs), timeoutMs)));
     }
 
-    [ReadmeTool("UI And Input", "Dispatch a synthetic key press through RimWorld's root OnGUI pass, where the time controls, gizmo hotkeys, and the top window's Return and Escape handling see it")]
-    [Tool("rimworld/press_key", Description = "Dispatch a synthetic key press (KeyDown, then KeyUp) through RimWorld's root OnGUI pass. Handlers outside window contents see it: the time controls, gizmo hotkeys, and the window stack's accept and cancel handling for Return and Escape. Code inside a window's own contents, focused text fields included, does not, and success means the event was dispatched, not that anything handled it")]
+    [ReadmeTool("UI And Input", "Dispatch a synthetic key press through RimWorld's root OnGUI pass, or into the contents of one window")]
+    [Tool("rimworld/press_key", Description = "Dispatch a synthetic key press (KeyDown, then KeyUp). Without surfaceId, the key goes through RimWorld's root OnGUI pass. The time controls, gizmo hotkeys and the window stack's Return and Escape handling see it there. Code inside a window's contents does not see it there. With surfaceId, the key goes to the contents of that window or main tab, and a focused text field there gets it. Success means that the event was dispatched, not that anything handled it")]
     public object PressKey(
         [ToolParameter(Description = "UnityEngine.KeyCode name such as Return, Escape, A, or Alpha1; common aliases like enter and esc are accepted")] string key,
         [ToolParameter(Description = "Optional single character to deliver with the KeyDown event, for handlers that read Event.character")] string character = null,
         [ToolParameter(Description = "Optional comma-, space-, or plus-separated event modifiers such as shift, ctrl, alt, or command")] string modifiers = null,
-        [ToolParameter(Description = "Maximum time to wait for the key press to be processed")] int timeoutMs = 2000)
+        [ToolParameter(Description = "Maximum time to wait for the key press to be processed")] int timeoutMs = 2000,
+        [ToolParameter(Description = "Optional window or main-tab surface: a surfaceTargetId or a ui-surface target id from rimworld/get_ui_layout. The key then goes to that window's contents")] string surfaceId = null)
     {
-        return InvokeAlias(Arguments((nameof(key), key), (nameof(character), character), (nameof(modifiers), modifiers), (nameof(timeoutMs), timeoutMs)));
+        return InvokeAlias(Arguments((nameof(key), key), (nameof(character), character), (nameof(modifiers), modifiers), (nameof(timeoutMs), timeoutMs), (nameof(surfaceId), surfaceId)));
     }
 
     [ReadmeTool("UI And Input", "Scroll a scroll_view ui-element target returned by rimworld/get_ui_layout on the next real draw frame")]
@@ -810,6 +813,29 @@ public class RimBridgeTools
         [ToolParameter(Description = "Maximum time to wait for the target scroll view to be redrawn so the scroll can be applied")] int timeoutMs = 2000)
     {
         return InvokeAlias(Arguments((nameof(targetId), targetId), (nameof(deltaY), deltaY), (nameof(deltaX), deltaX), (nameof(targetY), targetY), (nameof(targetX), targetX), (nameof(timeoutMs), timeoutMs)));
+    }
+
+    [ReadmeTool("UI And Input", "Set a slider ui-element target returned by rimworld/get_ui_layout to a value on the next real draw frame")]
+    [Tool("rimworld/set_slider_value", Description = "Set a slider ui-element target returned by rimworld/get_ui_layout to a value. The slider returns the value to the game's code on the next draw, as if the player dragged it. The game clamps the value to the slider range and rounds it to the slider step", ResultDescription = "The value before the change and the value that the slider returned.")]
+    public object SetSliderValue(
+        [ToolParameter(Description = "Slider ui-element target id from rimworld/get_ui_layout. Its range field gives the minimum and maximum")] string targetId,
+        [ToolParameter(Description = "The new slider value")] float value,
+        [ToolParameter(Description = "Maximum time to wait for the slider to be redrawn")] int timeoutMs = 2000)
+    {
+        return InvokeAlias(Arguments((nameof(targetId), targetId), (nameof(value), value), (nameof(timeoutMs), timeoutMs)));
+    }
+
+    [ReadmeTool("UI And Input", "Click a point inside a window, for controls that rimworld/get_ui_layout does not list as actionable")]
+    [Tool("rimworld/click_ui_point", Description = "Click a point inside a window or main tab. The window contents get a real mouse down and mouse up at the point, so a mod's own controls react too. Use it for controls that rimworld/get_ui_layout does not list as actionable. Use rimworld/click_ui_target for listed controls, because it reports which control reacted", ResultDescription = "The click result. The tool cannot tell which control reacted. changed reports only window and main-tab changes.")]
+    public object ClickUiPoint(
+        [ToolParameter(Description = "A ui-element or ui-surface target id from rimworld/get_ui_layout, or a window or main-tab surfaceTargetId. Without x and y, the tool clicks the center of the ui-element")] string targetId,
+        [ToolParameter(Description = "Screen x of the point, in the coordinates of the screenRect fields of rimworld/get_ui_layout")] float? x = null,
+        [ToolParameter(Description = "Screen y of the point, in the coordinates of the screenRect fields of rimworld/get_ui_layout")] float? y = null,
+        [ToolParameter(Description = "Mouse button: left, right or middle")] string button = "left",
+        [ToolParameter(Description = "Modifier keys to hold, for example shift, ctrl or shift+ctrl")] string modifiers = null,
+        [ToolParameter(Description = "Maximum time to wait for the window to draw the mouse down and the mouse up")] int timeoutMs = 2000)
+    {
+        return InvokeAlias(Arguments((nameof(targetId), targetId), (nameof(x), x), (nameof(y), y), (nameof(button), button), (nameof(modifiers), modifiers), (nameof(timeoutMs), timeoutMs)));
     }
 
     [ReadmeTool("UI And Input", "Set a bounded virtual cursor/hover target for UI review and screenshots, using a ui-element or screen target id, explicit screen coordinates, or a current-map cell, pawn, or thing")]

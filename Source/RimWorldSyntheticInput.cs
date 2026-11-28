@@ -4,15 +4,15 @@ using UnityEngine;
 namespace RimBridgeServer;
 
 /// <summary>
-/// Synthetic key presses for rimworld/press_key. The KeyDown and KeyUp
+/// Synthetic key presses for rimworld/press_key. Without a surface, the KeyDown and KeyUp
 /// events go through the same Root.OnGUI event injection the map click
 /// tools use, so handlers in the root pass see them, including the window
-/// stack's accept and cancel handling for Return and Escape. Code inside a
-/// window's own contents, focused text fields included, does not.
+/// stack's accept and cancel handling for Return and Escape. With a surface, the
+/// UI workbench replaces the event for that window's contents.
 /// </summary>
 internal static class RimWorldSyntheticInput
 {
-    public static object PressKeyResponse(string key, string character = null, string modifiers = null, int timeoutMs = 2000)
+    public static object PressKeyResponse(string key, string character = null, string modifiers = null, int timeoutMs = 2000, string surfaceId = null)
     {
         if (!TryParseKey(key, out var keyCode, out var keyError))
             return Failure("press_key", keyError);
@@ -28,6 +28,9 @@ internal static class RimWorldSyntheticInput
 
         if (!ContextMenuCapabilityModule.TryParseModifiers(modifiers, out var parsedModifiers, out var normalizedModifiers, out var modifierError))
             return Failure("press_key", modifierError);
+
+        if (!string.IsNullOrWhiteSpace(surfaceId))
+            return RimBridgeUiWorkbench.PressKeyInSurfaceResponse(surfaceId, keyCode, injectedCharacter, parsedModifiers, normalizedModifiers, timeoutMs);
 
         var result = RimBridgeMapClickInjector.DispatchKeyPress(keyCode, injectedCharacter, parsedModifiers, timeoutMs);
         return new

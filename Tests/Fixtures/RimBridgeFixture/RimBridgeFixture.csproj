@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="FixtureMod.cs" />
+    <Compile Include="FixtureWidgets.cs" />
     <PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.4990-unstable" ExcludeAssets="runtime" />
   </ItemGroup>
 </Project>

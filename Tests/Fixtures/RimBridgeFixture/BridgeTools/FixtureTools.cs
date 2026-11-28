@@ -117,6 +117,51 @@ public sealed class FixtureTools
         return new { chosenTile = _chosenTile, active = Find.TilePicker.Active };
     }
 
+    [Tool("fixture/open_widget_window", Description = "Reset the widget state and open the fixture widget window")]
+    public static object OpenWidgetWindow()
+    {
+        Find.WindowStack.TryRemove(typeof(Dialog_FixtureWidgets), doCloseSound: false);
+        FixtureWidgetState.Reset();
+        var window = new Dialog_FixtureWidgets();
+        Find.WindowStack.Add(window);
+        return new { windowId = window.ID, type = typeof(Dialog_FixtureWidgets).FullName };
+    }
+
+    [Tool("fixture/close_widget_window", Description = "Close the fixture widget window")]
+    public static object CloseWidgetWindow()
+    {
+        return new { closed = Find.WindowStack.TryRemove(typeof(Dialog_FixtureWidgets), doCloseSound: false) };
+    }
+
+    [Tool("fixture/widget_state", Description = "Read what the player did in the fixture widget window")]
+    public static object WidgetState()
+    {
+        return new
+        {
+            tab = FixtureWidgetState.Tab,
+            plainClicks = FixtureWidgetState.PlainClicks,
+            plainButton = FixtureWidgetState.PlainButton,
+            plainMultiplier = FixtureWidgetState.PlainMultiplier,
+            subtleClicks = FixtureWidgetState.SubtleClicks,
+            rowClicks = FixtureWidgetState.RowClicks,
+            rowRightClicks = FixtureWidgetState.RowRightClicks,
+            quantity = FixtureWidgetState.Quantity,
+            choice = FixtureWidgetState.Choice,
+            slider = FixtureWidgetState.Slider,
+            listingSlider = FixtureWidgetState.ListingSlider,
+            area = FixtureWidgetState.Area,
+            field = FixtureWidgetState.Field,
+            customClicks = FixtureWidgetState.CustomClicks,
+            customButton = FixtureWidgetState.CustomButton,
+            customShift = FixtureWidgetState.CustomShift,
+            keyPresses = FixtureWidgetState.KeyPresses,
+            lastItem = FixtureWidgetState.LastItem,
+            disabledClicks = FixtureWidgetState.DisabledClicks,
+            checkbox = FixtureWidgetState.Checkbox,
+            draws = FixtureWidgetState.Draws
+        };
+    }
+
     // The parameter type lives in RimBridgeFixture.Missing.dll, which the deploy script does not install.
     [Tool("fixture/uses_missing_type", Description = "A tool whose parameter type cannot load")]
     public static object UsesMissingType([ToolParameter(Description = "A value of a type from a missing assembly")] MissingType value)

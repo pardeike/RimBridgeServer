@@ -71,7 +71,7 @@ internal static partial class SmokeScenarioCatalog
 
     private static IReadOnlyDictionary<string, SmokeScenarioDefinition> WithRegressionScenarios(Dictionary<string, SmokeScenarioDefinition> definitions)
     {
-        foreach (var (name, definition) in RegressionScenarios())
+        foreach (var (name, definition) in RegressionScenarios().Concat(UiScenarios()))
             definitions.Add(name, definition);
         return definitions;
     }
@@ -1404,16 +1404,8 @@ internal static partial class SmokeScenarioCatalog
         }, cancellationToken);
         context.EnsureSucceeded(openMainTab, "Opening the Work main tab before capturing UI layout");
 
-        var initialLayout = await context.CallGameToolAsync("ui_layout.capture_initial", "rimworld/get_ui_layout", new
-        {
-            surfaceId = "main-tab:Work",
-            timeoutMs = 3000
-        }, cancellationToken);
-        context.EnsureSucceeded(initialLayout, "Capturing the initial Work main-tab layout");
-
-        var surface = ResolveUiLayoutSurface(initialLayout.StructuredContent, "main-tab:Work");
+        var (surface, checkbox) = await CaptureWorkTabCheckboxAsync(context, "ui_layout.capture_initial", "Capturing the initial Work main-tab layout", cancellationToken);
         AssertNoDuplicateLabels(surface);
-        var checkbox = ResolveUiLayoutElement(surface, "checkbox");
         var initialTargetId = ReadRequiredString(checkbox, "targetId");
         var initialChecked = JsonNodeHelpers.ReadBoolean(checkbox, "isChecked");
         if (!initialChecked.HasValue)
@@ -1467,15 +1459,7 @@ internal static partial class SmokeScenarioCatalog
         }, cancellationToken);
         context.EnsureSucceeded(clickCheckbox, $"Clicking UI target '{initialTargetId}'");
 
-        var toggledLayout = await context.CallGameToolAsync("ui_layout.capture_toggled", "rimworld/get_ui_layout", new
-        {
-            surfaceId = "main-tab:Work",
-            timeoutMs = 3000
-        }, cancellationToken);
-        context.EnsureSucceeded(toggledLayout, "Capturing the Work main-tab layout after clicking the checkbox");
-
-        var toggledSurface = ResolveUiLayoutSurface(toggledLayout.StructuredContent, "main-tab:Work");
-        var toggledCheckbox = ResolveUiLayoutElement(toggledSurface, "checkbox");
+        var (_, toggledCheckbox) = await CaptureWorkTabCheckboxAsync(context, "ui_layout.capture_toggled", "Capturing the Work main-tab layout after clicking the checkbox", cancellationToken);
         var toggledChecked = JsonNodeHelpers.ReadBoolean(toggledCheckbox, "isChecked");
         if (!toggledChecked.HasValue)
             throw new InvalidOperationException("The toggled Work-tab checkbox did not expose a boolean checked state.");
@@ -1490,15 +1474,7 @@ internal static partial class SmokeScenarioCatalog
         }, cancellationToken);
         context.EnsureSucceeded(restoreCheckbox, $"Restoring UI target '{restoreTargetId}' to its original state");
 
-        var restoredLayout = await context.CallGameToolAsync("ui_layout.capture_restored", "rimworld/get_ui_layout", new
-        {
-            surfaceId = "main-tab:Work",
-            timeoutMs = 3000
-        }, cancellationToken);
-        context.EnsureSucceeded(restoredLayout, "Capturing the Work main-tab layout after restoring the checkbox");
-
-        var restoredSurface = ResolveUiLayoutSurface(restoredLayout.StructuredContent, "main-tab:Work");
-        var restoredCheckbox = ResolveUiLayoutElement(restoredSurface, "checkbox");
+        var (_, restoredCheckbox) = await CaptureWorkTabCheckboxAsync(context, "ui_layout.capture_restored", "Capturing the Work main-tab layout after restoring the checkbox", cancellationToken);
         var restoredChecked = JsonNodeHelpers.ReadBoolean(restoredCheckbox, "isChecked");
         if (restoredChecked != initialChecked)
             throw new InvalidOperationException("Restoring the Work-tab checkbox did not return it to the original checked state.");
@@ -1543,16 +1519,16 @@ internal static partial class SmokeScenarioCatalog
 
         context.SetSummaryValue("uiTargetId", initialTargetId);
         context.SetSummaryValue("checkboxSource", ReadRequiredString(checkbox, "source"));
-        context.SetScenarioData("initialLayout", initialLayout.StructuredContent);
+        context.SetScenarioData("initialCheckbox", checkbox);
         context.SetScenarioData("setUiHover", setUiHover.StructuredContent);
         context.SetScenarioData("hoveredTargets", hoveredTargets.StructuredContent);
         context.SetScenarioData("clippedScreenshot", clippedScreenshot.StructuredContent);
         context.SetScenarioData("clearUiHover", clearUiHover.StructuredContent);
         context.SetScenarioData("clearedHoverTargets", clearedHoverTargets.StructuredContent);
         context.SetScenarioData("clickCheckbox", clickCheckbox.StructuredContent);
-        context.SetScenarioData("toggledLayout", toggledLayout.StructuredContent);
+        context.SetScenarioData("toggledCheckbox", toggledCheckbox);
         context.SetScenarioData("restoreCheckbox", restoreCheckbox.StructuredContent);
-        context.SetScenarioData("restoredLayout", restoredLayout.StructuredContent);
+        context.SetScenarioData("restoredCheckbox", restoredCheckbox);
         context.SetScenarioData("setPawnHover", setPawnHover.StructuredContent);
         context.SetScenarioData("mapHoverTargets", mapHoverTargets.StructuredContent);
         context.SetScenarioData("clearPawnHover", clearPawnHover.StructuredContent);
@@ -4942,16 +4918,35 @@ internal static partial class SmokeScenarioCatalog
         throw new InvalidOperationException($"Could not find UI layout surface '{surfaceTargetId}'.");
     }
 
-    private static JsonNode? ResolveUiLayoutElement(JsonNode? surface, string kind)
+    // The Work tab draws its checkbox last. With the row and column labels of its cells, the layout can need two pages.
+    private static async Task<(JsonNode? Surface, JsonNode Checkbox)> CaptureWorkTabCheckboxAsync(SmokeScenarioContext context, string step, string action, CancellationToken cancellationToken)
     {
-        var elements = JsonNodeHelpers.ReadArray(surface, "elements");
-        foreach (var element in elements)
+        JsonNode? firstSurface = null;
+        var offset = 0;
+        for (var page = 0; page < 10; page++)
         {
-            if (string.Equals(JsonNodeHelpers.ReadString(element, "kind"), kind, StringComparison.Ordinal))
-                return element;
+            var layout = await context.CallGameToolAsync(page == 0 ? step : $"{step}_page{page}", "rimworld/get_ui_layout", new
+            {
+                surfaceId = "main-tab:Work",
+                timeoutMs = 3000,
+                offset
+            }, cancellationToken);
+            context.EnsureSucceeded(layout, action);
+
+            var surface = ResolveUiLayoutSurface(layout.StructuredContent, "main-tab:Work");
+            firstSurface ??= surface;
+            var checkbox = JsonNodeHelpers.ReadArray(surface, "elements")
+                .FirstOrDefault(element => string.Equals(JsonNodeHelpers.ReadString(element, "kind"), "checkbox", StringComparison.Ordinal));
+            if (checkbox != null)
+                return (firstSurface, checkbox);
+
+            var next = JsonNodeHelpers.ReadDouble(layout.StructuredContent, "page", "nextOffset");
+            if (!next.HasValue)
+                break;
+            offset = (int)next.Value;
         }
 
-        throw new InvalidOperationException($"Could not find a UI layout element of kind '{kind}'.");
+        throw new InvalidOperationException("Could not find a UI layout element of kind 'checkbox' in the Work tab.");
     }
 
     private static string ResolveArchitectBuildDesignatorId(IReadOnlyList<JsonNode?> designators, string buildableDefName, bool requireDropdownChild = false)

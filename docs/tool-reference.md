@@ -6,9 +6,9 @@ This is the full annotation-driven tool reference. The main README stays beginne
 
 ## Summary
 
-- `134` tools total
+- `136` tools total
 - `18` `rimbridge/*` tools
-- `116` `rimworld/*` tools
+- `118` `rimworld/*` tools
 
 ## `rimbridge/*`
 
@@ -694,7 +694,7 @@ Parameters:
 Capture a generic structured layout snapshot of the current dialogs, windows, main tabs, dynamic inspect tab strip, or selected gizmo grid, including actionable controls, crop-ready screen rects, and scroll-view metadata
 
 Returns:
-- A structured layout snapshot for the requested surface, including ui-surface and ui-element target ids that can be passed to rimworld/take_screenshot, rimworld/click_ui_target, rimworld/scroll_ui_target, or rimworld/set_hover_target.
+- A structured layout snapshot for the requested surface, including ui-surface and ui-element target ids that can be passed to rimworld/take_screenshot, rimworld/click_ui_target, rimworld/scroll_ui_target, or rimworld/set_hover_target. An unlabelled control takes the text of a label inside it and reports labelInferred. A table cell without a label reports rowLabel and columnLabel. An icon button reports its texture as icon, and a slider reports its range. unlabelledActionableElementCount counts the actionable elements that have none of these labels and no icon.
 
 Parameters:
 - `surfaceId` (`string`, `optional`, default `null`): Optional surface target id such as a window target from rimworld/get_screen_targets, a main-tab target from rimworld/list_main_tabs, or selection-gizmos for the selected-pawn gizmo grid
@@ -712,10 +712,12 @@ Returns:
 Parameters:
 - `targetId` (`string`, `required`): Actionable ui-element target id returned by rimworld/get_ui_layout
 - `timeoutMs` (`int`, `optional`, default `2000`): Maximum time to wait for the target control to be redrawn so the click can be injected
+- `button` (`string`, `optional`, default `"left"`): Mouse button: left, right or middle. The control and the code after it see this button, for example a right click that opens a menu
+- `modifiers` (`string`, `optional`, default `null`): Modifier keys to hold, for example shift, ctrl or shift+ctrl. With the default key bindings, the game reads ctrl as 10x and shift as 100x quantity steps
 
 ### `rimworld/set_text_field`
 
-Write text into a text_field ui-element target returned by rimworld/get_ui_layout, either instantly or typed character by character through the live widget path. Only elements reported by widgets.text_field or gui.text_field can be driven; a single-line labelled entry also reports its input box as widgets.text_field, and multi-line text areas are not supported
+Write text into a text_field ui-element target returned by rimworld/get_ui_layout, either instantly or typed character by character through the live widget path. The tool drives elements from widgets.text_field, gui.text_field and gui.text_area. A single-line labelled entry also reports its input box as a widgets.text_field element. Target that element
 
 Parameters:
 - `targetId` (`string`, `required`): text_field ui-element target id returned by rimworld/get_ui_layout
@@ -729,13 +731,14 @@ Parameters:
 
 ### `rimworld/press_key`
 
-Dispatch a synthetic key press (KeyDown, then KeyUp) through RimWorld's root OnGUI pass. Handlers outside window contents see it: the time controls, gizmo hotkeys, and the window stack's accept and cancel handling for Return and Escape. Code inside a window's own contents, focused text fields included, does not, and success means the event was dispatched, not that anything handled it
+Dispatch a synthetic key press (KeyDown, then KeyUp). Without surfaceId, the key goes through RimWorld's root OnGUI pass. The time controls, gizmo hotkeys and the window stack's Return and Escape handling see it there. Code inside a window's contents does not see it there. With surfaceId, the key goes to the contents of that window or main tab, and a focused text field there gets it. Success means that the event was dispatched, not that anything handled it
 
 Parameters:
 - `key` (`string`, `required`): UnityEngine.KeyCode name such as Return, Escape, A, or Alpha1; common aliases like enter and esc are accepted
 - `character` (`string`, `optional`, default `null`): Optional single character to deliver with the KeyDown event, for handlers that read Event.character
 - `modifiers` (`string`, `optional`, default `null`): Optional comma-, space-, or plus-separated event modifiers such as shift, ctrl, alt, or command
 - `timeoutMs` (`int`, `optional`, default `2000`): Maximum time to wait for the key press to be processed
+- `surfaceId` (`string`, `optional`, default `null`): Optional window or main-tab surface: a surfaceTargetId or a ui-surface target id from rimworld/get_ui_layout. The key then goes to that window's contents
 
 ### `rimworld/scroll_ui_target`
 
@@ -748,6 +751,33 @@ Parameters:
 - `targetY` (`float?`, `optional`, default `null`): Optional absolute vertical scroll offset; when provided it overrides deltaY
 - `targetX` (`float?`, `optional`, default `null`): Optional absolute horizontal scroll offset; when provided it overrides deltaX
 - `timeoutMs` (`int`, `optional`, default `2000`): Maximum time to wait for the target scroll view to be redrawn so the scroll can be applied
+
+### `rimworld/set_slider_value`
+
+Set a slider ui-element target returned by rimworld/get_ui_layout to a value. The slider returns the value to the game's code on the next draw, as if the player dragged it. The game clamps the value to the slider range and rounds it to the slider step
+
+Returns:
+- The value before the change and the value that the slider returned.
+
+Parameters:
+- `targetId` (`string`, `required`): Slider ui-element target id from rimworld/get_ui_layout. Its range field gives the minimum and maximum
+- `value` (`float`, `required`): The new slider value
+- `timeoutMs` (`int`, `optional`, default `2000`): Maximum time to wait for the slider to be redrawn
+
+### `rimworld/click_ui_point`
+
+Click a point inside a window or main tab. The window contents get a real mouse down and mouse up at the point, so a mod's own controls react too. Use it for controls that rimworld/get_ui_layout does not list as actionable. Use rimworld/click_ui_target for listed controls, because it reports which control reacted
+
+Returns:
+- The click result. The tool cannot tell which control reacted. changed reports only window and main-tab changes.
+
+Parameters:
+- `targetId` (`string`, `required`): A ui-element or ui-surface target id from rimworld/get_ui_layout, or a window or main-tab surfaceTargetId. Without x and y, the tool clicks the center of the ui-element
+- `x` (`float?`, `optional`, default `null`): Screen x of the point, in the coordinates of the screenRect fields of rimworld/get_ui_layout
+- `y` (`float?`, `optional`, default `null`): Screen y of the point, in the coordinates of the screenRect fields of rimworld/get_ui_layout
+- `button` (`string`, `optional`, default `"left"`): Mouse button: left, right or middle
+- `modifiers` (`string`, `optional`, default `null`): Modifier keys to hold, for example shift, ctrl or shift+ctrl
+- `timeoutMs` (`int`, `optional`, default `2000`): Maximum time to wait for the window to draw the mouse down and the mouse up
 
 ### `rimworld/set_hover_target`
 
