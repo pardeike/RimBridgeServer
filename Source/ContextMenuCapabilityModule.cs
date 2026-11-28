@@ -272,6 +272,8 @@ internal sealed class ContextMenuCapabilityModule
     {
         if (Find.WindowStack.FloatMenu != null)
             Find.WindowStack.TryRemove(Find.WindowStack.FloatMenu, doCloseSound: false);
+        if (RimBridgeContextMenus.Current?.Grid != null)
+            Find.WindowStack.TryRemove(RimBridgeContextMenus.Current.Grid, doCloseSound: false);
 
         RimBridgeContextMenus.Clear();
         return new { success = true };

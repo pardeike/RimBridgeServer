@@ -531,6 +531,7 @@ internal static class RimWorldModConfiguration
         {
             success = true,
             configPath = snapshot.ConfigPath,
+            modListFromCommandLine = !SavesModsConfig,
             installedModCount = snapshot.Mods.Count,
             activeModCount = snapshot.ActiveMods.Count,
             loadedSessionModCount = snapshot.LoadedSessionMods.Count,

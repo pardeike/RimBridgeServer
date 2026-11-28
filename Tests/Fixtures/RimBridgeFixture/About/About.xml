@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <packageId>brrainz.rimbridgefixture</packageId>
+  <name>RimBridge Live Test Fixture</name>
+  <author>Andreas Pardeike</author>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <description>Test fixture for the RimBridgeServer live smoke suite. It has mod settings and companion tools that exercise the bridge. Do not install it in a real game.</description>
+</ModMetaData>

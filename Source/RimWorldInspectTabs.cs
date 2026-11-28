@@ -70,7 +70,8 @@ internal static class RimWorldInspectTabs
             return FailedCommand("open_inspect_tab", before, "Provide an inspect tab id, translated label, type name, or tutor tag.", inspectTabId);
 
         var tabs = GetCurrentTabs(includeHidden: true);
-        if (tabs.SelectedCount == 0)
+        // In the world view, a selected tile without an object has the tabs of its planet layer.
+        if (tabs.SelectedCount == 0 && tabs.Tabs.Count == 0)
             return FailedCommand("open_inspect_tab", before, "No object is currently selected.", inspectTabId, tabs);
         if (tabs.Tabs.Count == 0)
             return FailedCommand("open_inspect_tab", before, "The current selection does not expose any inspect tabs.", inspectTabId, tabs);
@@ -107,7 +108,16 @@ internal static class RimWorldInspectTabs
                 tabs);
         }
 
-        InspectPaneUtility.OpenTab(target.Tab.GetType());
+        // The world view has its own inspect pane for caravans, settlements and tiles. OpenTab only knows the map pane.
+        if (RimWorldState.WorldViewOpen)
+        {
+            if (Find.WorldInterface.inspectPane.OpenTabType != target.Tab.GetType())
+                InspectPaneUtility.ToggleTab(target.Tab, Find.WorldInterface.inspectPane);
+        }
+        else
+        {
+            InspectPaneUtility.OpenTab(target.Tab.GetType());
+        }
         var afterTabs = GetCurrentTabs(includeHidden: true);
         var opened = afterTabs.Tabs.FirstOrDefault(tab => string.Equals(tab.Type, target.Type, StringComparison.Ordinal));
         var after = RimWorldInput.GetUiState();
@@ -134,13 +144,18 @@ internal static class RimWorldInspectTabs
 
     private static CurrentInspectTabs GetCurrentTabs(bool includeHidden)
     {
-        var selectedObjects = Find.Selector?.SelectedObjectsListForReading?
-            .Where(selectedObject => selectedObject != null)
-            .Cast<object>()
-            .ToList()
+        var worldView = RimWorldState.WorldViewOpen;
+        var selectedObjects = worldView
+            ? Find.WorldSelector?.SelectedObjects?.Where(selectedObject => selectedObject != null).Cast<object>().ToList() ?? []
+            : Find.Selector?.SelectedObjectsListForReading?
+                .Where(selectedObject => selectedObject != null)
+                .Cast<object>()
+                .ToList()
             ?? [];
         var selectionFingerprint = SelectionGizmoIds.CreateSelectionFingerprint(selectedObjects.Select(GetSelectionToken));
-        var inspectPane = MainButtonDefOf.Inspect?.TabWindow as MainTabWindow_Inspect;
+        IInspectPane inspectPane = worldView
+            ? Find.WorldInterface.inspectPane
+            : MainButtonDefOf.Inspect?.TabWindow as MainTabWindow_Inspect;
         var openTabType = inspectPane?.OpenTabType;
         var rawTabs = inspectPane?.CurTabs?.Where(tab => tab != null).ToList() ?? [];
         var snapshots = new List<InspectTabSnapshot>(rawTabs.Count);

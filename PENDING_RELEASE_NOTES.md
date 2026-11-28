@@ -13,7 +13,7 @@
 - Refuse `rimworld/switch_language` outside the main menu. A language switch reloads all game data, and in a running game it destroyed the game.
 - Return the loaded game from `rimworld/load_game_ready`. With the default readiness, a load from a running game could return at once, with the state of the old game.
 - Move a mod down to the requested index with `rimworld/reorder_mod`. Before, a move down landed one slot short, and a move down by one did nothing.
-- Report `saved: false` and the reason from `rimworld/set_mod_enabled` and `rimworld/reorder_mod` when RimWorld started with a `-mod` command-line mod list. RimWorld does not write ModsConfig.xml then.
+- Report `saved: false` and the reason from `rimworld/set_mod_enabled` and `rimworld/reorder_mod` when RimWorld started with a `-mod` command-line mod list. RimWorld does not write ModsConfig.xml then. `rimworld/get_mod_configuration_status` reports such a start as `modListFromCommandLine`.
 - Show the text of every letter in `rimworld/list_letters`, also of letters that are not choice letters, such as the Biotech growth moment. A growth moment also reports its passion and trait choices. Letter and alert text no longer contains name tags such as `(*Name)`.
 - Draft colony mechs and colony ghouls with `rimworld/set_draft`. The tool now uses the game's draft toggle, so the game's rules apply. A downed colonist, a mech without its mechanitor and a pawn in a ritual cannot be drafted, and the reply gives the game's reason. Before, the tool found colonists only and drafted every colonist it found.
 - Select any spawned pawn of the current map with `rimworld/select_pawn`, for example an animal or an enemy. Before, it selected colonists only.
@@ -35,3 +35,16 @@
 - Use Lua semantics for `%` and `==` in `rimbridge/run_lua`. `-1 % 5` is 4, and two strings are equal only when their text is equal, so `"1,5" == "15"` is false. A NaN value no longer stops a comparison with an error.
 - Refuse `rimbridge/run_lua` and `rimbridge/run_lua_file` inside a script, as `rimbridge/run_script` already was. A nested run got a new time and statement budget and could recurse until the game crashed.
 - Report float-menu option rectangles as the game lays them out. Before, options in later columns were off by a pixel per column, some options landed in the wrong column, and a scrolled menu was not taken into account.
+- Bind companion tool parameters that are arrays, typed lists, sets, typed dictionaries or request classes. Before, every such call failed with "Object must implement IConvertible".
+- Return the array, list and dictionary results of companion tools as data. Before, an array came back as `Length` and `SyncRoot`, and a list result failed.
+- Resume `NextFrameAsync` in a later frame. Before, the first wait of a companion flow returned in the frame it started in.
+- Cancel a main-thread call that RimWorld does not start within 30 seconds, for example while the game runs no frames in the background. Before, the call waited forever, blocked the connection and ran late.
+- Load the settings file with `rimworld/reload_mod_settings` into the settings object that the mod holds. Before, the mod kept its old object, and `rimworld/update_mod_settings` then changed an orphaned copy.
+- Stop `rimworld/play_until_letter` in the tick of the letter. Before, it noticed the letter at its next poll, and at Ultrafast the game ran on for thousands of ticks.
+- Page `rimworld/list_selected_gizmos`, and list at most five owners for each gizmo, with `ownerCount` and `ownersOmitted`. A large selection made the reply too large.
+- Refuse a rectangle for a building that the game places one per click, such as a bed. Before, each cell of the rectangle placed an overlapping bed.
+- Leave out the rows that the game clips in `rimworld/get_ui_layout`. Before, the last rows of a debug option dialog were listed as clickable, and the scroll views of the debug windows were not tracked.
+- Read and choose grid menus, such as the carpet colours, with the context-menu tools. The options are listed by their tooltips, and the grid stays open while the bridge uses it.
+- List a validated text field once, and fail an instant `rimworld/set_text_field` when the field rejects the value, for example because it is too long. Before, instant mode bypassed the length limit and the input pattern.
+- Report `Listing_Standard` buttons at the rectangle that the game draws, and leave out a button that the game does not draw.
+- Add `rimworld/select_world_tile`. It selects a world tile or the world object on it. `rimworld/list_inspect_tabs` and `rimworld/open_inspect_tab` then use the world inspect pane, and the Next button of a tile picker, such as the Odyssey gravship destination, is on the `tile_picker` surface of `rimworld/get_ui_layout`.

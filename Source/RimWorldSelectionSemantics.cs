@@ -67,17 +67,18 @@ internal static class RimWorldSelectionSemantics
         };
     }
 
-    public static object ListSelectedGizmosResponse()
+    public static object ListSelectedGizmosResponse(int offset = 0)
     {
         if (Current.Game == null)
             return Failure("No game is currently loaded.");
 
         var selectedObjects = GetSelectedObjects();
         var selectionFingerprint = CreateSelectionFingerprint(selectedObjects);
-        var gizmos = BuildGroupedGizmos(selectedObjects, selectionFingerprint)
+        var groups = BuildGroupedGizmos(selectedObjects, selectionFingerprint)
             .Where(group => group.Representative?.Visible == true)
-            .Select(DescribeGroupedGizmo)
             .ToList();
+        // A large selection, such as a drag over a full stockpile, has many gizmo groups with many owners each.
+        var gizmos = ResponseBudget.TakePage(groups, offset, DescribeGroupedGizmo, out var page);
 
         return new
         {
@@ -85,10 +86,13 @@ internal static class RimWorldSelectionSemantics
             hasSelection = selectedObjects.Count > 0,
             selectionFingerprint,
             selectedCount = selectedObjects.Count,
-            gizmoCount = gizmos.Count,
-            gizmos
+            gizmoCount = groups.Count,
+            gizmos,
+            page
         };
     }
+
+    private const int MaxListedGizmoOwners = 5;
 
     public static object DescribeCurrentSelectionSnapshot(bool includeInspectDetails = false)
     {
@@ -448,7 +452,8 @@ internal static class RimWorldSelectionSemantics
             order = representative?.Order ?? 0f,
             groupSize = group.GroupedGizmos.Count,
             ownerCount = owners.Count,
-            owners,
+            owners = owners.Take(MaxListedGizmoOwners).ToList(),
+            ownersOmitted = owners.Count > MaxListedGizmoOwners ? owners.Count - MaxListedGizmoOwners : (int?)null,
             hotKeyDef = command?.hotKey?.defName,
             hotKey = command?.hotKey == null ? null : command.hotKey.MainKey.ToString(),
             supportsRightClick = representative?.RightClickFloatMenuOptions?.Any() == true,

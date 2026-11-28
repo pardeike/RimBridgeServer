@@ -413,6 +413,7 @@ internal static class RimBridgeUiWorkbench
     private static int _nextCaptureId = 1;
     private const int MaxRetainedCaptures = 8;
     internal const string SelectionGizmosSurfaceId = "selection-gizmos";
+    internal const string TilePickerSurfaceId = "tile-picker";
 
     public static object GetUiLayoutResponse(string surfaceId = null, int timeoutMs = 2000, bool includeOffscreen = false, int offset = 0)
     {
@@ -784,6 +785,34 @@ internal static class RimBridgeUiWorkbench
 
             return null;
         }
+    }
+
+    public static object CaptureInstantTextRequest()
+    {
+        lock (Sync)
+        {
+            return _pendingText?.Phase == TextEntryPhase.Instant ? _pendingText : null;
+        }
+    }
+
+    public static void CheckValidatedTextResult(object captured, string result)
+    {
+        if (captured is not TextEntryRequest request)
+            return;
+
+        lock (Sync)
+        {
+            if (!ReferenceEquals(_pendingText, request)
+                || request.Phase != TextEntryPhase.Done
+                || request.PhaseInjectedFrame != Time.frameCount
+                || string.Equals(result, request.Text, StringComparison.Ordinal))
+                return;
+
+            request.Message = $"The text field rejected the value and keeps '{result}'. It has a length limit or an input pattern.";
+            _pendingText = null;
+        }
+
+        request.Completion.TrySetResult(false);
     }
 
     public static void EndTextField(TextFieldPatchState state, ref string result)
@@ -1189,6 +1218,27 @@ internal static class RimBridgeUiWorkbench
         }
 
         BeginSurface(descriptor);
+    }
+
+    // The tile picker draws its Cancel, random site and Next buttons over the world view, outside any window.
+    public static void BeginTilePickerSurface()
+    {
+        if (!HasPendingUiWork())
+        {
+            BeginSurface((SurfaceDescriptor)null);
+            return;
+        }
+
+        BeginSurface(new SurfaceDescriptor
+        {
+            SurfaceTargetId = TilePickerSurfaceId,
+            SurfaceKind = "tile_picker",
+            Type = typeof(TilePicker).FullName ?? nameof(TilePicker),
+            Label = "Tile picker",
+            SemanticKind = "tile_picker",
+            SemanticDetails = RimWorldWorld.DescribeSelection(),
+            Rect = ToSnapshot(new Rect(0f, 0f, UI.screenWidth, UI.screenHeight))
+        });
     }
 
     public static void BeginInspectTabsSurface(IInspectPane pane)
@@ -2381,6 +2431,10 @@ internal static class RimBridgeUiWorkbench
             {
                 var scrollView = FindEnclosingScrollView(element, byId, scrollByContentRoot);
                 var outside = scrollView != null && !Intersects(element.ScreenRect, scrollView.Scroll.ViewportScreenRect);
+                // A window draws its contents inside a group of its own rect, so the game clips what lies outside it.
+                // Dialog_DebugOptionListLister, for example, starts a new column only after a row passed its bottom edge.
+                if (!outside && surface.SurfaceKind == "window" && surface.ScreenRect.Width > 0f && surface.ScreenRect.Height > 0f)
+                    outside = !Intersects(element.ScreenRect, surface.ScreenRect);
 
                 if (IsLayoutFiller(element))
                 {
@@ -2635,6 +2689,22 @@ internal static class GizmoGridDrawer_DrawGizmoGrid_UiWorkbench_Patch
     }
 }
 
+[HarmonyPatch(typeof(TilePicker), nameof(TilePicker.TileSelectorOnGUI))]
+internal static class TilePicker_TileSelectorOnGUI_UiWorkbench_Patch
+{
+    [HarmonyPriority(Priority.First)]
+    public static void Prefix()
+    {
+        RimBridgeUiWorkbench.BeginTilePickerSurface();
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    public static void Postfix()
+    {
+        RimBridgeUiWorkbench.EndSurface();
+    }
+}
+
 [HarmonyPatch(typeof(Widgets), nameof(Widgets.BeginGroup), new[] { typeof(Rect) })]
 internal static class Widgets_BeginGroup_UiWorkbench_Patch
 {
@@ -2665,6 +2735,61 @@ internal static class Widgets_BeginScrollView_UiWorkbench_Patch
     public static void Postfix()
     {
         RimBridgeUiWorkbench.EndContainer();
+    }
+}
+
+// The debug windows (Dialog_DebugOptionListLister, Dialog_Debug, the log window, the debug tables) draw through DevGUI,
+// which calls GUI directly. Without these containers, rows outside their scroll view counted as visible and clickable.
+[HarmonyPatch]
+internal static class DevGUI_BeginGroup_UiWorkbench_Patch
+{
+    public static MethodBase TargetMethod()
+    {
+        return AccessTools.Method(typeof(LudeonTK.DevGUI), nameof(LudeonTK.DevGUI.BeginGroup), [typeof(Rect)]);
+    }
+
+    public static void Prefix(Rect rect)
+    {
+        RimBridgeUiWorkbench.BeginContainer("group", "devgui.begin_group", rect);
+    }
+
+    public static void Postfix()
+    {
+        RimBridgeUiWorkbench.EndContainer();
+    }
+}
+
+[HarmonyPatch]
+internal static class DevGUI_BeginScrollView_UiWorkbench_Patch
+{
+    public static MethodBase TargetMethod()
+    {
+        return AccessTools.Method(typeof(LudeonTK.DevGUI), nameof(LudeonTK.DevGUI.BeginScrollView), [typeof(Rect), typeof(Vector2).MakeByRefType(), typeof(Rect), typeof(bool)]);
+    }
+
+    public static void Prefix(Rect outRect, ref Vector2 scrollPosition, Rect viewRect)
+    {
+        RimBridgeUiWorkbench.BeginScrollViewContainer(outRect, ref scrollPosition, viewRect);
+    }
+
+    public static void Postfix()
+    {
+        RimBridgeUiWorkbench.EndContainer();
+    }
+}
+
+// A FloatMenuGrid closes itself when the real mouse is more than 95 pixels away, which it always is for background
+// automation. Keep a grid open while the context-menu tools track it.
+[HarmonyPatch(typeof(FloatMenuGrid), "UpdateBaseColor")]
+internal static class FloatMenuGrid_UpdateBaseColor_Patch
+{
+    public static bool Prefix(FloatMenuGrid __instance, ref Color ___baseColor)
+    {
+        if (!RimBridgeContextMenus.IsAdoptedGrid(__instance))
+            return true;
+
+        ___baseColor = Color.white;
+        return false;
     }
 }
 
@@ -2760,17 +2885,20 @@ internal static class Widgets_TextField_UiWorkbench_Patch
     }
 }
 
+// The validated TextField calls TextField(rect, text), which registers the field and injects the value, and then keeps
+// its own text argument when the new value is too long or fails the pattern. So this patch must not inject into that
+// argument, which bypassed the validation, and must not register the field a second time. It only reports a rejection.
 [HarmonyPatch(typeof(Widgets), nameof(Widgets.TextField), new[] { typeof(Rect), typeof(string), typeof(int), typeof(Regex) })]
 internal static class Widgets_TextField_Validated_UiWorkbench_Patch
 {
-    public static void Prefix(Rect rect, ref string text, ref RimBridgeUiWorkbench.TextFieldPatchState __state)
+    public static void Prefix(ref object __state)
     {
-        __state = RimBridgeUiWorkbench.BeginTextField("widgets.text_field", rect, null, ref text);
+        __state = RimBridgeUiWorkbench.CaptureInstantTextRequest();
     }
 
-    public static void Postfix(ref string __result, RimBridgeUiWorkbench.TextFieldPatchState __state)
+    public static void Postfix(string __result, object __state)
     {
-        RimBridgeUiWorkbench.EndTextField(__state, ref __result);
+        RimBridgeUiWorkbench.CheckValidatedTextResult(__state, __result);
     }
 }
 
@@ -3317,16 +3445,37 @@ internal static class ListingStandard_CheckboxLabeled_Tooltip_UiWorkbench_Patch
 [HarmonyPatch(typeof(Listing_Standard), nameof(Listing_Standard.ButtonText), new[] { typeof(string), typeof(string), typeof(float) })]
 internal static class ListingStandard_ButtonText_UiWorkbench_Patch
 {
+    // ButtonText draws at GetRect(30f, widthPct), which can start a new column, and skips the button when that rect
+    // lies outside the listing's bounding rect. A skipped button is neither listed nor clicked.
     [HarmonyPriority(Priority.First)]
-    public static void Prefix(Listing_Standard __instance, string label, ref RimBridgeUiWorkbench.UiPatchControlState __state)
+    public static void Prefix(Listing_Standard __instance, string label, float widthPct, ref RimBridgeUiWorkbench.UiPatchControlState __state)
     {
-        var rect = new Rect(__instance.curX, __instance.curY, __instance.ColumnWidth, Text.LineHeight);
+        const float height = 30f;
+        var x = __instance.curX;
+        var y = __instance.curY;
+        if (!__instance.maxOneColumn && y + height > __instance.listingRect.height)
+        {
+            y = 0f;
+            x += __instance.ColumnWidth + 17f;
+        }
+
+        var rect = new Rect(x, y, __instance.ColumnWidth * widthPct, height);
+        var bounds = __instance.BoundingRectCached;
+        if (bounds.HasValue && !rect.Overlaps(bounds.Value))
+        {
+            __state = null;
+            return;
+        }
+
         __state = RimBridgeUiWorkbench.BeginCompoundControl("button", "listing_standard.button_text", rect, label, actionable: true);
         RimBridgeUiWorkbench.PrepareControlInteraction(__state, rect);
     }
 
     public static void Postfix(string label, ref bool __result, ref RimBridgeUiWorkbench.UiPatchControlState __state)
     {
+        if (__state == null)
+            return;
+
         RimBridgeUiWorkbench.OverrideButtonResultIfPending(__state, ref __result);
         RimBridgeUiWorkbench.ObserveTargetActivation(__state, __result, label, "button");
         RimBridgeUiWorkbench.EndCompoundControl(__state);

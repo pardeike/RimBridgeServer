@@ -415,6 +415,7 @@ Playback default: RimWorld's private `TickManager.UltraSpeedBoost` is left off, 
 - `rimworld/get_screen_targets` - Get current screen-space targets such as open windows and active context-menu geometry
 - `rimworld/get_map_target_info` - Resolve a current-map pawn or thing to its map position and occupied cell rectangle
 - `rimworld/jump_camera_to_pawn` - Jump the camera to a pawn by name or stable pawn id
+- `rimworld/select_world_tile` - Open the world view and select a world tile or the world object on it, for example to confirm a tile picker
 - `rimworld/jump_camera_to_cell` - Jump the camera to a map cell
 - `rimworld/move_camera` - Move the camera by a cell offset
 - `rimworld/zoom_camera` - Adjust the current camera zoom/root size

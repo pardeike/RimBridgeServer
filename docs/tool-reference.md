@@ -6,9 +6,9 @@ This is the full annotation-driven tool reference. The main README stays beginne
 
 ## Summary
 
-- `133` tools total
+- `134` tools total
 - `18` `rimbridge/*` tools
-- `115` `rimworld/*` tools
+- `116` `rimworld/*` tools
 
 ## `rimbridge/*`
 
@@ -351,6 +351,9 @@ Parameters:
 ### `rimworld/get_mod_configuration_status`
 
 Read semantic mod-configuration status for the current active load order, including warnings, ordering issues, and whether a restart is required to match the loaded session
+
+Returns:
+- modListFromCommandLine is true when RimWorld started with a -mod command-line mod list. RimWorld then does not write ModsConfig.xml, so set_mod_enabled and reorder_mod change the list only until the game exits.
 
 Parameters: none.
 
@@ -926,9 +929,10 @@ Parameters: none.
 List the current selection's actionable grouped gizmos using deterministic selection-scoped gizmo ids
 
 Returns:
-- executable is true for a command. rimworld/execute_gizmo runs only commands. A gizmo that is not a command, such as the psyfocus bar or the hemogen slider, reacts to the mouse inside its own drawing. Use rimworld/get_ui_layout and rimworld/click_ui_target for it.
+- executable is true for a command. rimworld/execute_gizmo runs only commands. A gizmo that is not a command, such as the psyfocus bar or the hemogen slider, reacts to the mouse inside its own drawing. Use rimworld/get_ui_layout and rimworld/click_ui_target for it. owners lists at most five owners of a gizmo group. ownerCount counts all of them, and ownersOmitted counts the owners that are left out. The reply includes page.nextOffset when more gizmos remain.
 
-Parameters: none.
+Parameters:
+- `offset` (`int`, `optional`, default `0`): Zero-based gizmo offset for paging
 
 ### `rimworld/execute_gizmo`
 
@@ -1017,6 +1021,17 @@ Jump the camera to a pawn by name or stable pawn id
 Parameters:
 - `pawnName` (`string`, `optional`, default `null`): Optional pawn name on the current map
 - `pawnId` (`string`, `optional`, default `null`): Optional stable current-map pawn id from rimworld/list_colonists
+
+### `rimworld/select_world_tile`
+
+Open the world view and select a world tile, as a click on the world map does. Without a tile, select the tile of the current map. A tile picker, such as the Odyssey gravship destination, then confirms the tile with its Next button on the tile_picker surface of rimworld/get_ui_layout
+
+Returns:
+- tile is the selected tile. objectsAtTile lists the world objects on the tile, such as a settlement. selectedObject is set when selectObject selected one of them. selection has the selected tile and objects, currentMapTile and tilePickerActive. rimworld/list_inspect_tabs then lists the world inspect tabs of the selection.
+
+Parameters:
+- `tile` (`string`, `optional`, default `null`): Optional tile as the game writes it, for example selection.currentMapTile of an earlier reply. Leave it empty for the tile of the current map
+- `selectObject` (`bool`, `optional`, default `false`): True to select the first selectable world object on the tile, such as a settlement or a caravan, instead of the tile
 
 ### `rimworld/jump_camera_to_cell`
 

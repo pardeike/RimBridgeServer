@@ -175,6 +175,15 @@ internal static class RimWorldModSettings
         };
     }
 
+    private static void CopySettingsFields(ModSettings source, ModSettings target)
+    {
+        for (var type = source.GetType(); type != null && type != typeof(object); type = type.BaseType)
+        {
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                field.SetValue(target, field.GetValue(source));
+        }
+    }
+
     public static object ReloadModSettingsResponse(string modId, int maxDepth = 4, int maxCollectionEntries = 32)
     {
         if (!TryResolveMod(modId, out var mod, out var normalizedQuery, out var error))
@@ -203,6 +212,11 @@ internal static class RimWorldModSettings
             var reloaded = getSettingsMethod.MakeGenericMethod(settingsType).Invoke(mod, Array.Empty<object>()) as ModSettings;
             if (reloaded == null)
                 throw new InvalidOperationException($"Reloading mod settings returned no '{settingsType.FullName ?? settingsType.Name}' instance.");
+
+            // A mod usually keeps the object from GetSettings in its own field and reads that object at run time.
+            // So the game's loader fills a fresh object, and its values go into the existing object, which stays in use.
+            CopySettingsFields(reloaded, previous);
+            mod.modSettings = previous;
         }
         catch (Exception ex)
         {

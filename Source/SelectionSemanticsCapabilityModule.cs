@@ -7,9 +7,9 @@ internal sealed class SelectionSemanticsCapabilityModule
         return RimWorldSelectionSemantics.GetSelectionSemanticsResponse();
     }
 
-    public object ListSelectedGizmos()
+    public object ListSelectedGizmos(int offset = 0)
     {
-        return RimWorldSelectionSemantics.ListSelectedGizmosResponse();
+        return RimWorldSelectionSemantics.ListSelectedGizmosResponse(offset);
     }
 
     public object ExecuteGizmo(string gizmoId)

@@ -91,9 +91,30 @@ internal static class LegacyToolExecution
             };
         }
 
+        // A dictionary keeps its keys. A JSON object keeps its properties. An array, a list or another collection is the
+        // result value. Reflecting their properties gave Length and SyncRoot, and an indexer threw.
+        if (payload is Newtonsoft.Json.Linq.JObject jsonObject)
+            return jsonObject.Properties().ToDictionary(property => property.Name, property => (object)property.Value, StringComparer.Ordinal);
+
+        if (payload is System.Collections.IDictionary map)
+        {
+            var copy = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (System.Collections.DictionaryEntry entry in map)
+                copy[Convert.ToString(entry.Key, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty] = entry.Value;
+            return copy;
+        }
+
+        if (payload is System.Collections.IEnumerable or Newtonsoft.Json.Linq.JToken)
+        {
+            return new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["result"] = payload
+            };
+        }
+
         return type
             .GetProperties(BindingFlags.Instance | BindingFlags.Public)
-            .Where(property => property.CanRead)
+            .Where(property => property.CanRead && property.GetIndexParameters().Length == 0)
             .ToDictionary(property => property.Name, property => property.GetValue(payload), StringComparer.Ordinal);
     }
 }

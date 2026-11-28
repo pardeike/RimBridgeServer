@@ -246,7 +246,13 @@ internal static class RimBridgeMainThread
         }
 
         if (timeoutMs <= 0)
+        {
+            var deadlineMs = MainThreadStartDeadline.DefaultStartDeadlineMs;
+            if (!MainThreadStartDeadline.WaitUntilStartedOrDone(workItem.Completion, workItem.CancelIfPending, deadlineMs))
+                throw new TimeoutException($"RimWorld's main thread did not start this call within {deadlineMs / 1000} seconds, so the bridge cancelled it. The game may run no frames, for example in the background with Run in background off.");
+
             return workItem.Completion.GetAwaiter().GetResult();
+        }
 
         if (workItem.Completion.Wait(timeoutMs))
             return workItem.Completion.GetAwaiter().GetResult();
@@ -313,6 +319,9 @@ internal sealed class ContextMenuSnapshot
     public int Id;
     public string Provider;
     public FloatMenu Menu;
+    // A FloatMenuGrid, such as the carpet colour picker, is a Window and not a FloatMenu. Its options are wrapped as
+    // FloatMenuOptions with the tooltip as label, so the context-menu tools read and execute them in the same way.
+    public FloatMenuGrid Grid;
     public List<FloatMenuOption> Options = [];
     public IntVec3 ClickCell = IntVec3.Invalid;
     public string TargetLabel;
@@ -331,7 +340,7 @@ internal static class RimBridgeContextMenus
     {
         var open = Find.WindowStack?.FloatMenu;
         if (open == null)
-            return null;
+            return AdoptOpenGrid(provider);
 
         open.vanishIfMouseDistant = false;
         var rect = open.windowRect;
@@ -367,8 +376,10 @@ internal static class RimBridgeContextMenus
         var open = Find.WindowStack?.FloatMenu;
         if (open == null)
         {
-            Current = null;
-            return null;
+            var grid = AdoptOpenGrid("window");
+            if (grid == null)
+                Current = null;
+            return grid;
         }
 
         if (Current?.Menu == open)
@@ -376,6 +387,42 @@ internal static class RimBridgeContextMenus
 
         return Store("window", open, open.options ?? [], IntVec3.Invalid, null);
     }
+
+    public static bool IsAdoptedGrid(FloatMenuGrid grid) => grid != null && ReferenceEquals(Current?.Grid, grid);
+
+    private static ContextMenuSnapshot AdoptOpenGrid(string provider)
+    {
+        var grid = Find.WindowStack?.Windows?.OfType<FloatMenuGrid>().LastOrDefault();
+        if (grid == null)
+            return null;
+        if (ReferenceEquals(Current?.Grid, grid))
+            return Current;
+
+        var rect = grid.windowRect;
+        rect.x = UnityEngine.Mathf.Clamp(rect.x, 0f, UnityEngine.Mathf.Max(0f, UI.screenWidth - rect.width));
+        rect.y = UnityEngine.Mathf.Clamp(rect.y, 0f, UnityEngine.Mathf.Max(0f, UI.screenHeight - rect.height));
+        grid.windowRect = rect;
+
+        var gridOptions = GridOptionsField?.GetValue(grid) as List<FloatMenuGridOption> ?? [];
+        var options = gridOptions.Select((gridOption, index) =>
+        {
+            var tip = gridOption.tooltip;
+            var label = tip?.text;
+            if (string.IsNullOrWhiteSpace(label))
+                label = tip?.textGetter?.Invoke();
+            if (string.IsNullOrWhiteSpace(label))
+                label = $"#{UnityEngine.ColorUtility.ToHtmlStringRGBA(gridOption.color)} {gridOption.texture?.name}".Trim();
+            var wrapped = new FloatMenuOption(label.StripTags(), gridOption.Chosen);
+            wrapped.Disabled = gridOption.Disabled;
+            return wrapped;
+        }).ToList();
+
+        var snapshot = Store(provider, null, options, IntVec3.Invalid, null);
+        snapshot.Grid = grid;
+        return snapshot;
+    }
+
+    private static readonly System.Reflection.FieldInfo GridOptionsField = HarmonyLib.AccessTools.Field(typeof(FloatMenuGrid), "options");
 
     public static ContextMenuSnapshot Store(string provider, FloatMenu menu, IEnumerable<FloatMenuOption> options, IntVec3 clickCell, string targetLabel)
     {

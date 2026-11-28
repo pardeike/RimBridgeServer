@@ -230,6 +230,8 @@ internal static class RimWorldArchitect
             return Failure(error);
         if (!descriptor.Actionable || !descriptor.SupportsCellApplication)
             return Failure($"Architect designator '{designatorId}' does not support direct cell application.");
+        if ((width > 1 || height > 1) && !descriptor.SupportsRectangleApplication)
+            return Failure($"Architect designator '{designatorId}' places one thing per click, as in the game. Apply it to one cell with width and height 1.");
         // The Architect menu hides a designator whose research, tech level, prerequisite building or other rule
         // is not met. Colonists build a blueprint without checking these rules again, so refuse a hidden one.
         if (!IsDesignatorVisible(descriptor.Designator))
@@ -1575,10 +1577,25 @@ internal static class RimWorldArchitect
         if (designator is Designator_Dropdown)
             return false;
 
+        // The game drags a build designator only when its def has a draw style category, such as walls or floors.
+        // Other buildings, for example a 1x2 bed, are placed one per click. A rectangle would use each cell as the
+        // anchor of an overlapping building.
+        if (designator is Designator_Build)
+        {
+            try
+            {
+                return designator.DrawStyleCategory != null;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         if (designator.DragDrawMeasurements)
             return true;
 
-        return ResolveDesignatorApplicationKind(designator) is "build" or "zone" or "area";
+        return ResolveDesignatorApplicationKind(designator) is "zone" or "area";
     }
 
     // The game selects a dropdown child, not the dropdown, so the dropdown of a selected child is looked up.

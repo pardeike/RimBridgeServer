@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Companion tools of the test fixture. They exercise argument binding, results, frames, timeouts and discovery. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <AssemblyName>RimBridgeFixture.BridgeTools</AssemblyName>
+    <RootNamespace>RimBridgeFixture.BridgeTools</RootNamespace>
+    <OutputPath>../../../../artifacts/fixture/BridgeTools/RimBridgeFixture/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType>None</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="RimBridgeServer.Sdk" Version="$(RimBridgeServerSdkVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.4990-unstable" ExcludeAssets="runtime" />
+    <ProjectReference Include="../RimBridgeFixture.csproj" Private="false" />
+    <ProjectReference Include="../Missing/RimBridgeFixture.Missing.csproj" Private="false" />
+  </ItemGroup>
+</Project>

@@ -378,7 +378,8 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Debug Actions And Mods", "Read semantic mod-configuration status for the current active load order, including warnings, ordering issues, and whether a restart is required to match the loaded session")]
-    [Tool("rimworld/get_mod_configuration_status", Description = "Read semantic mod-configuration status for the current active load order, including warnings, ordering issues, and whether a restart is required to match the loaded session")]
+    [Tool("rimworld/get_mod_configuration_status", Description = "Read semantic mod-configuration status for the current active load order, including warnings, ordering issues, and whether a restart is required to match the loaded session",
+        ResultDescription = "modListFromCommandLine is true when RimWorld started with a -mod command-line mod list. RimWorld then does not write ModsConfig.xml, so set_mod_enabled and reorder_mod change the list only until the game exits.")]
     public object GetModConfigurationStatus()
     {
         return InvokeAlias();
@@ -1009,10 +1010,10 @@ public class RimBridgeTools
 
     [ReadmeTool("Selection Semantics And Notifications", "List the current selection's actionable grouped gizmos using deterministic selection-scoped gizmo ids")]
     [Tool("rimworld/list_selected_gizmos", Description = "List the current selection's actionable grouped gizmos using deterministic selection-scoped gizmo ids",
-        ResultDescription = "executable is true for a command. rimworld/execute_gizmo runs only commands. A gizmo that is not a command, such as the psyfocus bar or the hemogen slider, reacts to the mouse inside its own drawing. Use rimworld/get_ui_layout and rimworld/click_ui_target for it.")]
-    public object ListSelectedGizmos()
+        ResultDescription = "executable is true for a command. rimworld/execute_gizmo runs only commands. A gizmo that is not a command, such as the psyfocus bar or the hemogen slider, reacts to the mouse inside its own drawing. Use rimworld/get_ui_layout and rimworld/click_ui_target for it. owners lists at most five owners of a gizmo group. ownerCount counts all of them, and ownersOmitted counts the owners that are left out. The reply includes page.nextOffset when more gizmos remain.")]
+    public object ListSelectedGizmos([ToolParameter(Description = "Zero-based gizmo offset for paging")] int offset = 0)
     {
-        return InvokeAlias();
+        return InvokeAlias(Arguments((nameof(offset), offset)));
     }
 
     [ReadmeTool("Selection Semantics And Notifications", "Execute one grouped gizmo for the current selection by gizmo id returned from rimworld/list_selected_gizmos")]
@@ -1104,6 +1105,16 @@ public class RimBridgeTools
         [ToolParameter(Description = "Optional stable current-map pawn id from rimworld/list_colonists")] string pawnId = null)
     {
         return InvokeAlias(Arguments((nameof(pawnName), pawnName), (nameof(pawnId), pawnId)));
+    }
+
+    [ReadmeTool("Camera And Screenshots", "Open the world view and select a world tile or the world object on it, for example to confirm a tile picker")]
+    [Tool("rimworld/select_world_tile", Description = "Open the world view and select a world tile, as a click on the world map does. Without a tile, select the tile of the current map. A tile picker, such as the Odyssey gravship destination, then confirms the tile with its Next button on the tile_picker surface of rimworld/get_ui_layout",
+        ResultDescription = "tile is the selected tile. objectsAtTile lists the world objects on the tile, such as a settlement. selectedObject is set when selectObject selected one of them. selection has the selected tile and objects, currentMapTile and tilePickerActive. rimworld/list_inspect_tabs then lists the world inspect tabs of the selection.")]
+    public object SelectWorldTile(
+        [ToolParameter(Description = "Optional tile as the game writes it, for example selection.currentMapTile of an earlier reply. Leave it empty for the tile of the current map")] string tile = null,
+        [ToolParameter(Description = "True to select the first selectable world object on the tile, such as a settlement or a caravan, instead of the tile")] bool selectObject = false)
+    {
+        return InvokeAlias(Arguments((nameof(tile), tile), (nameof(selectObject), selectObject)));
     }
 
     [ReadmeTool("Camera And Screenshots", "Jump the camera to a map cell")]

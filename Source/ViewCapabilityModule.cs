@@ -242,6 +242,11 @@ internal sealed class ViewCapabilityModule
         };
     }
 
+    public object SelectWorldTile(string tile = null, bool selectObject = false)
+    {
+        return RimWorldWorld.SelectWorldTileResponse(tile, selectObject);
+    }
+
     public object JumpCameraToCell(int x, int z)
     {
         var cell = new IntVec3(x, 0, z);

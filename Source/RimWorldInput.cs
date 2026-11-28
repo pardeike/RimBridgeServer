@@ -493,7 +493,7 @@ internal static class RimWorldInput
         }
 
         windowStack.TryRemove(window, doCloseSound: false);
-        if (ReferenceEquals(RimBridgeContextMenus.Current?.Menu, window))
+        if (ReferenceEquals(RimBridgeContextMenus.Current?.Menu, window) || ReferenceEquals(RimBridgeContextMenus.Current?.Grid, window))
             RimBridgeContextMenus.Clear();
 
         var after = GetUiState();

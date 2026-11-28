@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The companion references this assembly, but the deploy script never installs it, as for a disabled mod. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <AssemblyName>RimBridgeFixture.Missing</AssemblyName>
+    <RootNamespace>RimBridgeFixture.Missing</RootNamespace>
+    <OutputPath>../../../../artifacts/fixture/missing/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType>None</DebugType>
+  </PropertyGroup>
+</Project>

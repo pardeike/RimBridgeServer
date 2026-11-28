@@ -43,8 +43,16 @@ internal static class RimWorldContextMenuActions
         if (option.action == null)
             return Failure($"Menu option {resolvedIndex} has no executable action.", snapshot, resolvedIndex, option.Label);
 
-        option.Chosen(snapshot.Menu.givesColonistOrders, snapshot.Menu);
-        Find.WindowStack?.TryRemove(snapshot.Menu, doCloseSound: false);
+        if (snapshot.Grid != null)
+        {
+            option.action();
+            Find.WindowStack?.TryRemove(snapshot.Grid, doCloseSound: false);
+        }
+        else
+        {
+            option.Chosen(snapshot.Menu.givesColonistOrders, snapshot.Menu);
+            Find.WindowStack?.TryRemove(snapshot.Menu, doCloseSound: false);
+        }
         RimBridgeContextMenus.Clear();
 
         return new ContextMenuOptionExecutionResult

@@ -176,11 +176,14 @@ internal static class RimBridgeFrameClock
             return completion.Task;
         }
 
+        // A flow starts in the first scheduler pump of a frame, before AdvanceFromRootUpdate records that frame. So
+        // _currentFrame can still be the previous frame, and the wait would end in the frame it started in.
+        var currentFrame = UnityData.IsInMainThread ? UnityEngine.Time.frameCount : _currentFrame;
         lock (Sync)
         {
             Pending.Add(new FrameWait
             {
-                TargetFrame = _currentFrame + 1,
+                TargetFrame = Math.Max(currentFrame, _currentFrame) + 1,
                 Completion = completion
             });
         }

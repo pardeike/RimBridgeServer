@@ -10,26 +10,61 @@ internal static partial class SmokeScenarioCatalog
     public const string HeldPawnsAndDraftingScenarioName = "held-pawns-and-drafting";
     public const string ArchitectRulesScenarioName = "architect-rules";
     public const string LoadReadinessScenarioName = "load-readiness";
+    public const string CompanionFixtureScenarioName = "companion-fixture";
+    public const string ModListCommandLineScenarioName = "mod-list-command-line";
+    public const string GridMenuScenarioName = "grid-menu";
+    public const string LetterWaitScenarioName = "letter-wait";
+    public const string WorldViewToolsScenarioName = "world-view-tools";
 
     private static IEnumerable<KeyValuePair<string, SmokeScenarioDefinition>> RegressionScenarios()
     {
         yield return new(TimeAndInputGuardsScenarioName, new SmokeScenarioDefinition
         {
             Name = TimeAndInputGuardsScenarioName,
-            Description = "Verify that rimworld/set_time_speed refuses a number that is not a time speed. Open the force-pausing Dialog_Options and verify that rimworld/pause_game unpauses and pauses by the time speed. Verify that rimworld/close_window without a type closes the dialog and not an ImmediateWindow. Open the World tab and verify that rimworld/click_cell refuses and rimworld/jump_camera_to_cell shows the map. Verify that rimworld/switch_language refuses to switch while a game runs.",
+            Description = "Verify that rimworld/set_time_speed refuses a number that is not a time speed. Open the force-pausing Dialog_Options and verify that rimworld/pause_game unpauses and pauses by the time speed. Verify that rimworld/close_window without a type closes the dialog and not an ImmediateWindow. Open the World tab and verify that rimworld/click_cell refuses and rimworld/jump_camera_to_cell shows the map. Verify that rimworld/get_ui_layout does not list the rows of a debug option dialog that lie below its bottom edge. Verify that rimworld/switch_language refuses to switch while a game runs.",
             RunAsync = RunTimeAndInputGuardsAsync
         });
         yield return new(HeldPawnsAndDraftingScenarioName, new SmokeScenarioDefinition
         {
             Name = HeldPawnsAndDraftingScenarioName,
-            Description = "Order a colonist into a spawned cryptosleep casket. Verify that rimworld/list_pawns and rimworld/get_pawn_details report the held pawn with heldBy, its map and the casket cell, and that a debug action can target it. Verify that rimworld/set_draft drafts through the game's toggle, reports changed, and refuses a downed colonist with the game's reason. Verify that rimworld/select_pawn selects an animal.",
+            Description = "Order a colonist into a spawned cryptosleep casket. Verify that rimworld/list_pawns and rimworld/get_pawn_details report the held pawn with heldBy, its map and the casket cell, and that a debug action can target it. Verify that rimworld/set_draft drafts through the game's toggle, reports changed, and refuses a downed colonist with the game's reason. Verify that rimworld/select_pawn selects an animal, and that rimworld/list_selected_gizmos lists at most five owners of a gizmo that six colonists share.",
             RunAsync = RunHeldPawnsAndDraftingAsync
         });
         yield return new(ArchitectRulesScenarioName, new SmokeScenarioDefinition
         {
             Name = ArchitectRulesScenarioName,
-            Description = "With god mode off, verify that a build designator that the game hides is not listed by default and that applying it fails. Make two stockpiles, target the first with rimworld/set_zone_target, and verify that an apply over the gap and the second stockpile adds only the gap, reports the second stockpile's cells as rejected and leaves them in the second stockpile. Verify that an apply that does not connect to the target fails. Verify that rimworld/spawn_thing refuses a 4x4 building that does not fit at the map corner without an error log.",
+            Description = "With god mode off, verify that a build designator that the game hides is not listed by default and that applying it fails. Make two stockpiles, target the first with rimworld/set_zone_target, and verify that an apply over the gap and the second stockpile adds only the gap, reports the second stockpile's cells as rejected and leaves them in the second stockpile. Verify that an apply that does not connect to the target fails. Verify that a bed, which the game places one per click, refuses a rectangle. Verify that rimworld/spawn_thing refuses a 4x4 building that does not fit at the map corner without an error log.",
             RunAsync = RunArchitectRulesAsync
+        });
+        yield return new(CompanionFixtureScenarioName, new SmokeScenarioDefinition
+        {
+            Name = CompanionFixtureScenarioName,
+            Description = "Needs the test fixture from scripts/deploy-live-fixture.sh. Verify that discovery skips the fixture tool whose parameter type cannot load and keeps the others. Call fixture tools with a string array, a list of numbers and a request object, and read list, array and dictionary results. Verify that NextFrameAsync waits for a later frame and that an SDK call with a timeout ends with capability.timed_out. Verify that rimworld/reload_mod_settings loads the saved values into the settings object that the fixture mod holds.",
+            RunAsync = RunCompanionFixtureAsync
+        });
+        yield return new(ModListCommandLineScenarioName, new SmokeScenarioDefinition
+        {
+            Name = ModListCommandLineScenarioName,
+            Description = "Needs a game started with a -mod command-line mod list. Verify that rimworld/get_mod_configuration_status reports modListFromCommandLine, and that rimworld/set_mod_enabled with save reports saved false with the reason, because RimWorld does not write ModsConfig.xml then.",
+            RunAsync = RunModListCommandLineAsync
+        });
+        yield return new(GridMenuScenarioName, new SmokeScenarioDefinition
+        {
+            Name = GridMenuScenarioName,
+            Description = "Open the Architect tab with god mode, choose the Floors category and click the carpet dropdown, which opens a FloatMenuGrid. Verify that rimworld/get_context_menu_options lists its colours by name and that rimworld/execute_context_menu_option selects the blue carpet.",
+            RunAsync = RunGridMenuAsync
+        });
+        yield return new(LetterWaitScenarioName, new SmokeScenarioDefinition
+        {
+            Name = LetterWaitScenarioName,
+            Description = "Needs the test fixture. Queue a fixture letter a few hundred ticks ahead and run rimworld/play_until_letter at Ultrafast. Verify that the game stops within a few ticks of the letter's arrival.",
+            RunAsync = RunLetterWaitAsync
+        });
+        yield return new(WorldViewToolsScenarioName, new SmokeScenarioDefinition
+        {
+            Name = WorldViewToolsScenarioName,
+            Description = "Needs the test fixture. Select the colony's world tile with rimworld/select_world_tile, and verify that rimworld/list_inspect_tabs and rimworld/open_inspect_tab use the world inspect pane. Select the colony's settlement. Start a fixture tile picker, select a tile, and confirm it with the Next button that rimworld/get_ui_layout lists on the tile_picker surface.",
+            RunAsync = RunWorldViewToolsAsync
         });
         yield return new(LoadReadinessScenarioName, new SmokeScenarioDefinition
         {
@@ -119,6 +154,25 @@ internal static partial class SmokeScenarioCatalog
             await context.CallGameToolAsync(Step("close_world"), "rimworld/close_main_tab", new { mainTabId = "main-tab:World" }, cancellationToken);
         }
 
+        // A debug option dialog starts a new column only after a row passed its bottom edge, so the game clips the
+        // last rows of each column. get_ui_layout must not list them as visible.
+        var pawnId = ReadRequiredString(JsonNodeHelpers.ReadArray(colonists, "colonists").FirstOrDefault(), "pawnId");
+        await CallAsync("open_body_parts", "rimworld/execute_debug_action", new { path = "Actions\\Add Hediff...\\Cut", pawnId }, "Opening the body part dialog of a debug action");
+        try
+        {
+            var layout = await CallAsync("lister_layout", "rimworld/get_ui_layout", new { }, "Reading the layout of the debug option dialog");
+            var lister = JsonNodeHelpers.ReadArray(layout, "surfaces").FirstOrDefault(surface => JsonNodeHelpers.ReadString(surface, "type") == "LudeonTK.Dialog_DebugOptionListLister")
+                ?? throw new InvalidOperationException("The debug action must open a Dialog_DebugOptionListLister.");
+            var bottom = (JsonNodeHelpers.ReadDouble(lister, "screenRect", "y") ?? 0) + (JsonNodeHelpers.ReadDouble(lister, "screenRect", "height") ?? 0);
+            var clipped = JsonNodeHelpers.ReadArray(lister, "elements").Where(element => (JsonNodeHelpers.ReadDouble(element, "screenRect", "y") ?? 0) >= bottom).ToList();
+            if (clipped.Count > 0)
+                throw new InvalidOperationException($"get_ui_layout must not list rows below the bottom edge of the window: {clipped[0]?.ToJsonString()}");
+        }
+        finally
+        {
+            await context.CallGameToolAsync(Step("close_lister"), "rimworld/close_window", new { windowType = "Dialog_DebugOptionListLister" }, cancellationToken);
+        }
+
         // A language switch reloads all defs, which would end the running game.
         var languages = await CallAsync("list_languages", "rimworld/list_languages", new { }, "Listing languages");
         var activeId = JsonNodeHelpers.ReadString(languages, "activeLanguageId");
@@ -177,6 +231,21 @@ internal static partial class SmokeScenarioCatalog
         var drafteeId = await SpawnColonistAsync("spawn_draftee");
         try
         {
+            // A gizmo of a large selection lists at most five owners and counts the rest.
+            var group = new List<string> { sleeperId, drafteeId };
+            for (var extra = 0; extra < 4; extra++)
+                group.Add(await SpawnColonistAsync("spawn_group"));
+            await CallAsync("clear_for_group", "rimworld/clear_selection", new { }, "Clearing the selection");
+            foreach (var member in group)
+                await CallAsync("select_group", "rimworld/select_pawn", new { pawnId = member, append = true }, "Selecting a colonist of the group");
+            var groupGizmos = await CallAsync("group_gizmos", "rimworld/list_selected_gizmos", new { }, "Listing the gizmos of six colonists");
+            var shared = JsonNodeHelpers.ReadArray(groupGizmos, "gizmos").FirstOrDefault(gizmo => JsonNodeHelpers.ReadInt32(gizmo, "ownerCount") == 6)
+                ?? throw new InvalidOperationException($"Six selected colonists must share a gizmo: {groupGizmos?.ToJsonString()}");
+            if (JsonNodeHelpers.ReadArray(shared, "owners").Count != 5 || JsonNodeHelpers.ReadInt32(shared, "ownersOmitted") != 1
+                || JsonNodeHelpers.ReadInt32(groupGizmos, "page", "total") != JsonNodeHelpers.ReadInt32(groupGizmos, "gizmoCount"))
+                throw new InvalidOperationException($"A shared gizmo must list five owners, omit one, and the reply must be paged: {shared.ToJsonString()}");
+            await CallAsync("clear_after_group", "rimworld/clear_selection", new { }, "Clearing the selection");
+
 
             // A casket is 1x2. The colonist walks to it after the context-menu order.
             var found = await CallAsync("find_casket_cell", "rimworld/find_random_cell_near", new
@@ -340,6 +409,14 @@ internal static partial class SmokeScenarioCatalog
                 context.SetSummaryValue("hiddenDesignatorId", hiddenId);
             }
 
+            // A bed has no draw style category, so the game places it one per click and never drags it.
+            var furniture = JsonNodeHelpers.ReadArray(await CallAsync("furniture", "rimworld/list_architect_designators", new { categoryId = ResolveArchitectCategoryId(categories, "Furniture"), includeHidden = true }, "Listing furniture designators"), "designators");
+            var bedId = ResolveArchitectBuildDesignatorId(furniture, "Bed");
+            var bed = furniture.First(entry => JsonNodeHelpers.ReadString(entry, "id") == bedId);
+            if (JsonNodeHelpers.ReadBoolean(bed, "supportsRectangleApplication") != false)
+                throw new InvalidOperationException($"The bed designator must not support rectangles: {bed?.ToJsonString()}");
+            await ExpectRefusalAsync(context, Step("bed_rectangle"), "rimworld/apply_architect_designator", new { designatorId = bedId, x = origin.X, z = origin.Z, width = 2, height = 2, dryRun = true }, "one thing per click", cancellationToken);
+
             // Two stockpiles in one row with a two-cell gap, and one row below them that does not touch them.
             var zoneCategoryId = ResolveArchitectCategoryId(categories, "Zone");
             var zoneDesignators = JsonNodeHelpers.ReadArray(await CallAsync("zone_designators", "rimworld/list_architect_designators", new { categoryId = zoneCategoryId }, "Listing zone designators"), "designators");
@@ -495,6 +572,332 @@ internal static partial class SmokeScenarioCatalog
         }
 
         context.Note("No active mod could move down by one without a load-order conflict, so the move-down check did not run.");
+    }
+
+    private static async Task RunCompanionFixtureAsync(SmokeScenarioContext context, CancellationToken cancellationToken)
+    {
+        const string fixtureModId = "brrainz.rimbridgefixture";
+        await context.WaitForLongEventIdleAsync("fixture.wait_for_long_event_idle", cancellationToken);
+        var stepIndex = 0;
+        string Step(string name) => $"fixture.{name}_{++stepIndex}";
+
+        async Task<JsonNode?> CallAsync(string step, string tool, object arguments, string action)
+        {
+            var reply = await context.CallGameToolAsync(Step(step), tool, arguments, cancellationToken);
+            context.EnsureSucceeded(reply, action);
+            return reply.StructuredContent;
+        }
+
+        // A tool whose parameter type comes from an assembly that is not installed must not stop the companion.
+        var status = await CallAsync("bridge_status", "rimbridge/get_bridge_status", new { }, "Reading the bridge status");
+        var diagnostic = JsonNodeHelpers.ReadArray(status, "companions", "diagnostics")
+            .FirstOrDefault(entry => JsonNodeHelpers.ReadString(entry, "AssemblyName") == "RimBridgeFixture.BridgeTools")
+            ?? throw new InvalidOperationException("This scenario needs the test fixture. Run scripts/deploy-live-fixture.sh --mods-dir <test game Mods> and activate brrainz.rimbridgefixture in the test game's mod list.");
+        if (JsonNodeHelpers.ReadString(diagnostic, "Status") != "registered"
+            || JsonNodeHelpers.ReadInt32(diagnostic, "ToolCount") != 13
+            || JsonNodeHelpers.ReadArray(diagnostic, "Warnings").All(warning => (warning?.GetValue<string>() ?? string.Empty).Contains("UsesMissingType", StringComparison.Ordinal) == false))
+            throw new InvalidOperationException($"The fixture companion must register its 13 loadable tools and warn about UsesMissingType: {diagnostic.ToJsonString()}");
+
+        // Arrays, typed lists and request classes arrive as JSON lists and objects.
+        var names = await CallAsync("echo_names", "fixture/echo_names", new { names = new[] { "a", "b" } }, "Calling a tool with a string array");
+        if (JsonNodeHelpers.ReadInt32(names, "count") != 2 || JsonNodeHelpers.ReadString(names, "joined") != "a,b")
+            throw new InvalidOperationException($"A string array argument must bind: {names?.ToJsonString()}");
+        var sum = await CallAsync("sum_numbers", "fixture/sum_numbers", new { numbers = new[] { 1, 2, 3 } }, "Calling a tool with a list of numbers");
+        if (JsonNodeHelpers.ReadInt32(sum, "sum") != 6)
+            throw new InvalidOperationException($"A List<int> argument must bind: {sum?.ToJsonString()}");
+        var request = await CallAsync("echo_request", "fixture/echo_request", new { request = new { name = "x", count = 2 } }, "Calling a tool with a request object");
+        if (JsonNodeHelpers.ReadString(request, "name") != "x" || JsonNodeHelpers.ReadInt32(request, "count") != 2)
+            throw new InvalidOperationException($"A request object argument must bind: {request?.ToJsonString()}");
+
+        // A collection result is the result value, and a dictionary keeps its keys.
+        var list = await CallAsync("list_result", "fixture/list_result", new { }, "Reading a list result");
+        if (string.Join(",", JsonNodeHelpers.ReadArray(list, "result").Select(item => item?.ToJsonString())) != "1,2,3")
+            throw new InvalidOperationException($"A List<int> result must come back as result: {list?.ToJsonString()}");
+        var array = await CallAsync("array_result", "fixture/array_result", new { }, "Reading an array result");
+        if (string.Join(",", JsonNodeHelpers.ReadArray(array, "result").Select(item => item?.GetValue<string>())) != "x,y")
+            throw new InvalidOperationException($"A string[] result must come back as result: {array?.ToJsonString()}");
+        var map = await CallAsync("dictionary_result", "fixture/dictionary_result", new { }, "Reading a dictionary result");
+        if (JsonNodeHelpers.ReadInt32(map, "a") != 1 || JsonNodeHelpers.ReadInt32(map, "b") != 2)
+            throw new InvalidOperationException($"A Dictionary<string, int> result must keep its keys: {map?.ToJsonString()}");
+
+        var frames = await CallAsync("frame_gap", "fixture/frame_gap", new { }, "Waiting for the next frame");
+        if ((JsonNodeHelpers.ReadInt32(frames, "after") ?? 0) <= (JsonNodeHelpers.ReadInt32(frames, "before") ?? 0))
+            throw new InvalidOperationException($"NextFrameAsync must resume in a later frame: {frames?.ToJsonString()}");
+
+        // A mod keeps the object from GetSettings. A reload must fill that object with the saved values.
+        await CallAsync("settings_save", "rimworld/update_mod_settings", new { modId = fixtureModId, values = new Dictionary<string, object> { ["counter"] = 5 }, write = true }, "Saving the fixture counter 5");
+        try
+        {
+            await CallAsync("settings_change", "rimworld/update_mod_settings", new { modId = fixtureModId, values = new Dictionary<string, object> { ["counter"] = 9 }, write = false }, "Changing the fixture counter to 9 without saving");
+            var changed = await CallAsync("settings_changed", "fixture/settings_state", new { }, "Reading the fixture settings");
+            if (JsonNodeHelpers.ReadInt32(changed, "staticCounter") != 9)
+                throw new InvalidOperationException($"The fixture mod must see the unsaved counter 9: {changed?.ToJsonString()}");
+            await CallAsync("settings_reload", "rimworld/reload_mod_settings", new { modId = fixtureModId }, "Reloading the fixture settings");
+            var reloaded = await CallAsync("settings_reloaded", "fixture/settings_state", new { }, "Reading the fixture settings after the reload");
+            if (JsonNodeHelpers.ReadInt32(reloaded, "staticCounter") != 5 || JsonNodeHelpers.ReadBoolean(reloaded, "sameObject") != true)
+                throw new InvalidOperationException($"The reload must put the saved counter 5 into the settings object that the mod holds: {reloaded?.ToJsonString()}");
+        }
+        finally
+        {
+            await context.CallGameToolAsync(Step("settings_restore"), "rimworld/update_mod_settings", new { modId = fixtureModId, values = new Dictionary<string, object> { ["counter"] = 1 }, write = true }, cancellationToken);
+        }
+
+        // Listing_Standard.ButtonText draws at GetRect(30f, widthPct). The fixture settings window has a half-width button.
+        await CallAsync("open_settings", "rimworld/open_mod_settings", new { modId = fixtureModId }, "Opening the fixture mod settings");
+        try
+        {
+            var layout = await CallAsync("settings_layout", "rimworld/get_ui_layout", new { }, "Reading the settings window layout");
+            var elements = JsonNodeHelpers.ReadArray(layout, "surfaces").SelectMany(surface => JsonNodeHelpers.ReadArray(surface, "elements")).ToList();
+            var button = elements.FirstOrDefault(element => JsonNodeHelpers.ReadString(element, "label") == "Increase counter" && JsonNodeHelpers.ReadBoolean(element, "actionable") == true)
+                ?? throw new InvalidOperationException("The fixture settings window must list its Increase counter button.");
+            var counterLabel = elements.FirstOrDefault(element => JsonNodeHelpers.ReadString(element, "label").StartsWith("Counter: ", StringComparison.Ordinal))
+                ?? throw new InvalidOperationException("The fixture settings window must list its counter label.");
+            var buttonWidth = JsonNodeHelpers.ReadDouble(button, "screenRect", "width") ?? 0;
+            var rowWidth = JsonNodeHelpers.ReadDouble(counterLabel, "screenRect", "width") ?? 0;
+            if (Math.Abs((JsonNodeHelpers.ReadDouble(button, "screenRect", "height") ?? 0) - 30) > 1 || buttonWidth > rowWidth * 0.6 || buttonWidth < rowWidth * 0.4)
+                throw new InvalidOperationException($"The button must have the game's 30-pixel height and half the row width: {button.ToJsonString()} row {rowWidth}");
+
+            // The label field takes at most five characters. A longer instant value must fail, as typing would.
+            var field = elements.FirstOrDefault(element => JsonNodeHelpers.ReadString(element, "kind") == "text_field")
+                ?? throw new InvalidOperationException("The fixture settings window must list its text field.");
+            if (elements.Count(element => JsonNodeHelpers.ReadString(element, "kind") == "text_field") != 1)
+                throw new InvalidOperationException("The validated text field must be listed once.");
+            var fieldId = ReadRequiredString(field, "targetId");
+            await ExpectRefusalAsync(context, Step("text_too_long"), "rimworld/set_text_field", new { targetId = fieldId, text = "toolong", mode = "instant" }, "rejected", cancellationToken);
+            await CallAsync("text_short", "rimworld/set_text_field", new { targetId = fieldId, text = "short", mode = "instant" }, "Entering a valid text");
+            var label = JsonNodeHelpers.ReadString(await CallAsync("label_after", "fixture/settings_state", new { }, "Reading the label"), "label");
+            if (label != "short")
+                throw new InvalidOperationException($"The valid text must reach the field, not '{label}'.");
+
+            var before = JsonNodeHelpers.ReadInt32(await CallAsync("counter_before", "fixture/settings_state", new { }, "Reading the counter"), "staticCounter");
+            await CallAsync("click_button", "rimworld/click_ui_target", new { targetId = ReadRequiredString(button, "targetId") }, "Clicking Increase counter");
+            var after = JsonNodeHelpers.ReadInt32(await CallAsync("counter_after", "fixture/settings_state", new { }, "Reading the counter again"), "staticCounter");
+            if (after != before + 1)
+                throw new InvalidOperationException($"Clicking the button must increase the counter from {before}, not to {after}.");
+        }
+        finally
+        {
+            await context.CallGameToolAsync(Step("close_settings"), "rimworld/close_window", new { }, cancellationToken);
+            await context.CallGameToolAsync(Step("counter_restore"), "rimworld/update_mod_settings", new { modId = fixtureModId, values = new Dictionary<string, object> { ["counter"] = 1, ["label"] = "default" }, write = true }, cancellationToken);
+        }
+
+        // The inner call times out at the minimum companion timeout of one second, not never. The timed-out operation
+        // opens an attention item, which the scenario acknowledges.
+        var timeout = await CallAsync("call_wait_forever", "fixture/call_wait_forever", new { }, "Calling a tool that never finishes, with a timeout");
+        await AcknowledgeAttentionAsync(context, Step("timeout_attention"), "wait-forever", cancellationToken);
+        if (JsonNodeHelpers.ReadString(timeout, "innerErrorCode") != "capability.timed_out" || (JsonNodeHelpers.ReadInt32(timeout, "elapsedMs") ?? int.MaxValue) > 10000)
+            throw new InvalidOperationException($"An SDK call with a timeout must end with capability.timed_out within seconds: {timeout?.ToJsonString()}");
+    }
+
+    private static async Task RunModListCommandLineAsync(SmokeScenarioContext context, CancellationToken cancellationToken)
+    {
+        await context.WaitForLongEventIdleAsync("mod_cmdline.wait_for_long_event_idle", cancellationToken);
+        var status = await context.CallGameToolAsync("mod_cmdline.status", "rimworld/get_mod_configuration_status", new { }, cancellationToken);
+        context.EnsureSucceeded(status, "Reading the mod configuration status");
+        if (JsonNodeHelpers.ReadBoolean(status.StructuredContent, "modListFromCommandLine") != true)
+            throw new InvalidOperationException("This scenario needs a game started with a -mod command-line mod list, such as the rbs-cmdline clone profile.");
+
+        var mods = await context.CallGameToolAsync("mod_cmdline.list_mods", "rimworld/list_mods", new { includeInactive = true }, cancellationToken);
+        context.EnsureSucceeded(mods, "Listing the installed mods");
+        var inactive = JsonNodeHelpers.ReadArray(mods.StructuredContent, "mods")
+            .FirstOrDefault(mod => JsonNodeHelpers.ReadBoolean(mod, "enabled") == false && JsonNodeHelpers.ReadString(mod, "packageId").StartsWith("ludeon.", StringComparison.Ordinal) == false)
+            ?? throw new InvalidOperationException("The scenario needs an installed mod that is not active.");
+        var modId = ReadRequiredString(inactive, "modId");
+
+        var enable = await context.CallGameToolAsync("mod_cmdline.enable", "rimworld/set_mod_enabled", new { modId, enabled = true, save = true }, cancellationToken);
+        try
+        {
+            context.EnsureSucceeded(enable, $"Enabling '{modId}' with save");
+            if (JsonNodeHelpers.ReadBoolean(enable.StructuredContent, "changed") != true
+                || JsonNodeHelpers.ReadBoolean(enable.StructuredContent, "saved") != false
+                || JsonNodeHelpers.ReadString(enable.StructuredContent, "notSavedReason").Contains("-mod", StringComparison.Ordinal) == false)
+                throw new InvalidOperationException($"With a -mod list, a saved change must report saved false and the reason: {enable.StructuredContent?.ToJsonString()}");
+        }
+        finally
+        {
+            await context.CallGameToolAsync("mod_cmdline.restore", "rimworld/set_mod_enabled", new { modId, enabled = false, save = false }, cancellationToken);
+        }
+    }
+
+    private static async Task RunGridMenuAsync(SmokeScenarioContext context, CancellationToken cancellationToken)
+    {
+        await context.EnsurePlayableGameAsync(cancellationToken);
+        await context.WaitForLongEventIdleAsync("grid_menu.wait_for_long_event_idle", cancellationToken);
+        var stepIndex = 0;
+        string Step(string name) => $"grid_menu.{name}_{++stepIndex}";
+
+        async Task<JsonNode?> CallAsync(string step, string tool, object arguments, string action)
+        {
+            var reply = await context.CallGameToolAsync(Step(step), tool, arguments, cancellationToken);
+            context.EnsureSucceeded(reply, action);
+            return reply.StructuredContent;
+        }
+
+        // A label is drawn on an unlabeled invisible button. The button is the actionable element that overlaps the
+        // label most. A gizmo draws its label over the bottom edge of its button.
+        static string FindButtonUnder(JsonNode? surface, Func<string, bool> labelMatches)
+        {
+            static (double X, double Y, double W, double H) Rect(JsonNode? element) => (
+                JsonNodeHelpers.ReadDouble(element, "screenRect", "x") ?? 0,
+                JsonNodeHelpers.ReadDouble(element, "screenRect", "y") ?? 0,
+                JsonNodeHelpers.ReadDouble(element, "screenRect", "width") ?? 0,
+                JsonNodeHelpers.ReadDouble(element, "screenRect", "height") ?? 0);
+
+            var elements = JsonNodeHelpers.ReadArray(surface, "elements");
+            var label = elements.FirstOrDefault(element => labelMatches(JsonNodeHelpers.ReadString(element, "label")))
+                ?? throw new InvalidOperationException($"The surface {JsonNodeHelpers.ReadString(surface, "type")} has no matching label.");
+            var labelRect = Rect(label);
+            var button = elements
+                .Where(element => JsonNodeHelpers.ReadBoolean(element, "actionable") == true)
+                .Select(element =>
+                {
+                    var rect = Rect(element);
+                    var overlapX = Math.Min(labelRect.X + labelRect.W, rect.X + rect.W) - Math.Max(labelRect.X, rect.X);
+                    var overlapY = Math.Min(labelRect.Y + labelRect.H, rect.Y + rect.H) - Math.Max(labelRect.Y, rect.Y);
+                    return (Element: element, Overlap: overlapX > 0 && overlapY > 0 ? overlapX * overlapY : 0);
+                })
+                .Where(candidate => candidate.Overlap > 0)
+                .OrderByDescending(candidate => candidate.Overlap)
+                .Select(candidate => candidate.Element)
+                .FirstOrDefault()
+                ?? throw new InvalidOperationException($"No button overlaps the label '{JsonNodeHelpers.ReadString(label, "label")}'.");
+            return ReadRequiredString(button, "targetId");
+        }
+
+        async Task<JsonNode?> SurfaceAsync(string step, string type)
+        {
+            var layout = await CallAsync(step, "rimworld/get_ui_layout", new { }, "Reading the UI layout");
+            return JsonNodeHelpers.ReadArray(layout, "surfaces").FirstOrDefault(surface => JsonNodeHelpers.ReadString(surface, "type") == type)
+                ?? throw new InvalidOperationException($"The UI layout must have a {type} surface.");
+        }
+
+        var initial = await CallAsync("designator_state", "rimworld/get_designator_state", new { }, "Reading the designator state");
+        var originalGodMode = JsonNodeHelpers.ReadBoolean(initial, "godMode") == true;
+        await EnsureGodModeAsync(context, Step("god_mode_on"), true, cancellationToken);
+        await CallAsync("open_architect", "rimworld/open_main_tab", new { mainTabId = "main-tab:Architect" }, "Opening the Architect tab");
+        try
+        {
+            var architect = await SurfaceAsync("architect_layout", "RimWorld.MainTabWindow_Architect");
+            await CallAsync("floors", "rimworld/click_ui_target", new { targetId = FindButtonUnder(architect, label => label == "Floors") }, "Choosing the Floors category");
+
+            // The dropdown label is the label of its active colour, such as "Carpet (red)...".
+            var gizmos = await SurfaceAsync("gizmo_layout", "Verse.GizmoGridDrawer");
+            var open = await CallAsync("carpet_dropdown", "rimworld/click_ui_target", new { targetId = FindButtonUnder(gizmos, label => label.StartsWith("Carpet (", StringComparison.Ordinal) && label.EndsWith("...", StringComparison.Ordinal)) }, "Clicking the carpet dropdown");
+            if (JsonNodeHelpers.ReadArray(open, "openedWindowTypes").All(type => type?.GetValue<string>() != "Verse.FloatMenuGrid"))
+                throw new InvalidOperationException($"The carpet dropdown must open a FloatMenuGrid: {open?.ToJsonString()}");
+
+            var menu = await CallAsync("grid_options", "rimworld/get_context_menu_options", new { }, "Reading the grid options");
+            if ((JsonNodeHelpers.ReadInt32(menu, "optionCount") ?? 0) < 2 || JsonNodeHelpers.ReadArray(menu, "options").All(option => JsonNodeHelpers.ReadString(option, "label") != "Carpet (blue)"))
+                throw new InvalidOperationException($"The grid options must be listed by name: {menu?.ToJsonString()}");
+
+            await CallAsync("choose_blue", "rimworld/execute_context_menu_option", new { label = "Carpet (blue)" }, "Choosing the blue carpet");
+            var state = await CallAsync("designator_after", "rimworld/get_designator_state", new { }, "Reading the designator state");
+            if (JsonNodeHelpers.ReadString(state, "designatorState", "selectedDesignatorId").EndsWith(":build-carpetblue", StringComparison.Ordinal) == false)
+                throw new InvalidOperationException($"Choosing the blue carpet must select it: {state?["designatorState"]?.ToJsonString()}");
+        }
+        finally
+        {
+            // Escape goes to an open window first, so the Architect tab closes before the cancel deselects the carpet.
+            await context.CallGameToolAsync(Step("close_menu"), "rimworld/close_context_menu", new { }, cancellationToken);
+            await context.CallGameToolAsync(Step("close_architect"), "rimworld/close_main_tab", new { mainTabId = "main-tab:Architect" }, cancellationToken);
+            await context.CallGameToolAsync(Step("cancel"), "rimworld/press_cancel", new { }, cancellationToken);
+            var cleared = await context.CallGameToolAsync(Step("designator_cleared"), "rimworld/get_designator_state", new { }, cancellationToken);
+            if (JsonNodeHelpers.ReadBoolean(cleared.StructuredContent, "designatorState", "hasSelection") == true)
+                context.Note($"The cleanup left a designator selected: {cleared.StructuredContent?["designatorState"]?.ToJsonString()}");
+            await EnsureGodModeAsync(context, Step("restore_god_mode"), originalGodMode, cancellationToken);
+        }
+    }
+
+    private static async Task RunLetterWaitAsync(SmokeScenarioContext context, CancellationToken cancellationToken)
+    {
+        await context.EnsurePlayableGameAsync(cancellationToken);
+        await context.WaitForLongEventIdleAsync("letter_wait.wait_for_long_event_idle", cancellationToken);
+        var pause = await context.CallGameToolAsync("letter_wait.pause", "rimworld/pause_game", new { pause = true }, cancellationToken);
+        context.EnsureSucceeded(pause, "Pausing the game");
+
+        var queued = await context.CallGameToolAsync("letter_wait.queue", "fixture/queue_letter", new { delayTicks = 600 }, cancellationToken);
+        if (!queued.Success)
+            throw new InvalidOperationException($"This scenario needs the test fixture from scripts/deploy-live-fixture.sh: {queued.Message}");
+        var arrivalTick = JsonNodeHelpers.ReadInt64(queued.StructuredContent, "arrivalTick") ?? throw new InvalidOperationException("The fixture must report arrivalTick.");
+
+        var wait = await context.CallGameToolAsync("letter_wait.play", "rimworld/play_until_letter", new { speed = "Ultrafast", timeoutMs = 60000 }, cancellationToken);
+        context.EnsureSucceeded(wait, "Playing until the fixture letter");
+        var endTick = JsonNodeHelpers.ReadInt64(wait.StructuredContent, "endTick") ?? throw new InvalidOperationException("play_until_letter must report endTick.");
+        // The game pauses in the tick of the letter. A frame can finish its current tick, so allow a small margin.
+        if (endTick < arrivalTick || endTick - arrivalTick > 30)
+            throw new InvalidOperationException($"play_until_letter must stop at the letter: it arrived at tick {arrivalTick}, and the game stopped at tick {endTick}.");
+        context.SetSummaryValue("ticksAfterLetter", (endTick - arrivalTick).ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private static async Task RunWorldViewToolsAsync(SmokeScenarioContext context, CancellationToken cancellationToken)
+    {
+        await context.EnsurePlayableGameAsync(cancellationToken);
+        await context.WaitForLongEventIdleAsync("world_view.wait_for_long_event_idle", cancellationToken);
+        var stepIndex = 0;
+        string Step(string name) => $"world_view.{name}_{++stepIndex}";
+
+        async Task<JsonNode?> CallAsync(string step, string tool, object arguments, string action)
+        {
+            var reply = await context.CallGameToolAsync(Step(step), tool, arguments, cancellationToken);
+            context.EnsureSucceeded(reply, action);
+            return reply.StructuredContent;
+        }
+
+        await CallAsync("pause", "rimworld/pause_game", new { pause = true }, "Pausing the game");
+        try
+        {
+            // A selected tile without an object shows the tabs of its planet layer in the world inspect pane.
+            var tileSelection = await CallAsync("select_tile", "rimworld/select_world_tile", new { }, "Selecting the colony's world tile");
+            var mapTile = ReadRequiredString(tileSelection, "selection", "currentMapTile");
+            if (JsonNodeHelpers.ReadString(tileSelection, "tile") != mapTile || JsonNodeHelpers.ReadString(tileSelection, "selection", "selectedTile") != mapTile)
+                throw new InvalidOperationException($"Without a tile, rimworld/select_world_tile must select the current map's tile: {tileSelection?.ToJsonString()}");
+            var tabs = await CallAsync("tile_tabs", "rimworld/list_inspect_tabs", new { }, "Listing the world inspect tabs of the tile");
+            var firstTab = JsonNodeHelpers.ReadArray(tabs, "tabs").FirstOrDefault()
+                ?? throw new InvalidOperationException($"A selected world tile must have world inspect tabs: {tabs?.ToJsonString()}");
+            var openTab = await CallAsync("open_tab", "rimworld/open_inspect_tab", new { inspectTabId = ReadRequiredString(firstTab, "inspectTabId") }, "Opening a world inspect tab");
+            if (JsonNodeHelpers.ReadString(openTab, "openInspectTabType") != JsonNodeHelpers.ReadString(firstTab, "type"))
+                throw new InvalidOperationException($"open_inspect_tab must open the world tab {JsonNodeHelpers.ReadString(firstTab, "type")}: {openTab?.ToJsonString()}");
+
+            var settlement = await CallAsync("select_settlement", "rimworld/select_world_tile", new { selectObject = true }, "Selecting the colony's settlement");
+            if (JsonNodeHelpers.GetPath(settlement, "selectedObject") == null)
+                throw new InvalidOperationException($"selectObject must select the colony's settlement: {settlement?.ToJsonString()}");
+
+            // The tile picker's Next button is drawn over the world view, outside any window.
+            var started = await context.CallGameToolAsync(Step("start_picker"), "fixture/start_tile_picker", new { }, cancellationToken);
+            if (!started.Success)
+            {
+                context.Note($"The test fixture is not installed, so the tile picker check did not run: {started.Message}");
+                return;
+            }
+
+            await CallAsync("select_for_picker", "rimworld/select_world_tile", new { tile = mapTile }, "Selecting a tile for the tile picker");
+            var layout = await CallAsync("picker_layout", "rimworld/get_ui_layout", new { }, "Reading the tile picker layout");
+            var picker = JsonNodeHelpers.ReadArray(layout, "surfaces").FirstOrDefault(surface => JsonNodeHelpers.ReadString(surface, "type") == "RimWorld.TilePicker")
+                ?? throw new InvalidOperationException("rimworld/get_ui_layout must list the tile_picker surface while a tile picker runs.");
+            var next = JsonNodeHelpers.ReadArray(picker, "elements").FirstOrDefault(element => JsonNodeHelpers.ReadString(element, "label") == "Next" && JsonNodeHelpers.ReadBoolean(element, "actionable") == true)
+                ?? throw new InvalidOperationException($"The tile picker surface must list its Next button: {picker.ToJsonString()}");
+            await CallAsync("click_next", "rimworld/click_ui_target", new { targetId = ReadRequiredString(next, "targetId") }, "Clicking Next on the tile picker");
+            var result = await CallAsync("picker_result", "fixture/tile_picker_result", new { }, "Reading the chosen tile");
+            if (JsonNodeHelpers.ReadString(result, "chosenTile") != mapTile || JsonNodeHelpers.ReadBoolean(result, "active") != false)
+                throw new InvalidOperationException($"Next must choose the selected tile {mapTile} and end the tile picker: {result?.ToJsonString()}");
+        }
+        finally
+        {
+            await context.CallGameToolAsync(Step("close_world"), "rimworld/close_main_tab", new { mainTabId = "main-tab:World" }, cancellationToken);
+        }
+    }
+
+    private static async Task AcknowledgeAttentionAsync(SmokeScenarioContext context, string step, string summaryMustContain, CancellationToken cancellationToken)
+    {
+        var attention = await context.CallServerToolAsync(step, "games.get_attention", new { gameId = context.GameId }, cancellationToken);
+        var item = JsonNodeHelpers.GetPath(attention.StructuredContent, "attention");
+        var attentionId = JsonNodeHelpers.ReadString(item, "attentionId");
+        if (string.IsNullOrWhiteSpace(attentionId))
+            return;
+        var summary = JsonNodeHelpers.ReadString(item, "summary");
+        if (summary.Contains(summaryMustContain, StringComparison.Ordinal) == false)
+            throw new InvalidOperationException($"Unexpected attention: {summary}");
+        await context.CallServerToolAsync(step + "_ack", "games.ack_attention", new { gameId = context.GameId, attentionId }, cancellationToken);
     }
 
     private static async Task RunLoadReadinessAsync(SmokeScenarioContext context, CancellationToken cancellationToken)

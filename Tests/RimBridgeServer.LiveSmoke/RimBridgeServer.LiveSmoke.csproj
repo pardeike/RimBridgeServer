@@ -16,4 +16,9 @@
 		<None Include="Fixtures\Lua\**\*.lua" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<!-- Build the test fixture mod and its companion with the harness. scripts/deploy-live-fixture.sh installs them. -->
+		<ProjectReference Include="..\Fixtures\RimBridgeFixture\BridgeTools\RimBridgeFixture.BridgeTools.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+	</ItemGroup>
+
 </Project>

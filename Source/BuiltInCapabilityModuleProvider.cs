@@ -147,7 +147,20 @@ internal sealed class BuiltInCapabilityModuleProvider : IRimBridgeCapabilityProv
             return Enum.ToObject(nonNullableType, value);
         }
 
-        return Convert.ChangeType(value, nonNullableType, CultureInfo.InvariantCulture);
+        if (value is IConvertible && IsConvertibleTarget(nonNullableType))
+            return Convert.ChangeType(value, nonNullableType, CultureInfo.InvariantCulture);
+
+        // Arrays, typed lists, sets, typed dictionaries and request classes arrive as JSON lists and objects.
+        return JToken.FromObject(value).ToObject(nonNullableType);
+    }
+
+    private static bool IsConvertibleTarget(Type type)
+    {
+        return type.IsPrimitive
+            || type == typeof(string)
+            || type == typeof(decimal)
+            || type == typeof(DateTime)
+            || type == typeof(object);
     }
 
     private static bool TryConvertStructuredArgument(object value, Type targetType, out object converted)

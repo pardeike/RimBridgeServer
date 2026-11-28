@@ -393,6 +393,9 @@ internal sealed class LifecycleCapabilityModule
             LetterWaitState finalState = initialState;
             WaitOutcome outcome = null;
 
+            // The game pauses itself in LetterStack.ReceiveLetter while this wait runs. The poll alone noticed a letter
+            // up to one poll interval late, and at Ultrafast the game ran on for thousands of ticks.
+            RimBridgeLetterWait.Begin();
             try
             {
                 RimBridgeMainThread.Invoke(() =>
@@ -444,6 +447,7 @@ internal sealed class LifecycleCapabilityModule
             }
             finally
             {
+                RimBridgeLetterWait.End();
                 try
                 {
                     RimBridgeMainThread.Invoke(PauseIfNeeded, timeoutMs: 5000);
@@ -1501,5 +1505,28 @@ internal sealed class LifecycleCapabilityModule
             restoredNeverForceNormalSpeed = null;
             restoredUltraSpeedBoost = null;
         }
+    }
+}
+
+internal static class RimBridgeLetterWait
+{
+    private static int _activeWaits;
+
+    public static bool Active => System.Threading.Volatile.Read(ref _activeWaits) > 0;
+
+    public static void Begin() => System.Threading.Interlocked.Increment(ref _activeWaits);
+
+    public static void End() => System.Threading.Interlocked.Decrement(ref _activeWaits);
+}
+
+// A letter that shows in the letter stack ends a rimworld/play_until_letter wait. Pause in the same tick, so the wait
+// stops at the letter. A delayed letter passes through this overload again when it arrives.
+[HarmonyPatch(typeof(LetterStack), nameof(LetterStack.ReceiveLetter), new[] { typeof(Letter), typeof(string), typeof(int), typeof(bool) })]
+internal static class LetterStack_ReceiveLetter_LetterWait_Patch
+{
+    public static void Postfix(Letter let, int delayTicks)
+    {
+        if (RimBridgeLetterWait.Active && delayTicks <= 0 && let != null && let.CanShowInLetterStack)
+            LifecycleCapabilityModule.SetTimeSpeedPaused(true);
     }
 }
