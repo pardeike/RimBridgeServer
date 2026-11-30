@@ -105,6 +105,10 @@ internal static class RimWorldArchitect
     {
         var previous = DebugSettings.godMode;
         DebugSettings.godMode = enabled;
+        // A multiplayer mod keeps god mode per player and applies it while the player's commands run. Tell it, as
+        // its own dev-mode buttons do.
+        if (RimBridgeMultiplayer.InSession && previous != enabled)
+            RimBridgeMultiplayer.Adapter.NotifyGodMode(enabled);
 
         bool? selectionStillValid = null;
         var manager = TryGetDesignatorManager();
@@ -289,7 +293,9 @@ internal static class RimWorldArchitect
 
         // RimWorld's visible stockpile tool can still create a fresh zone on empty cells even when an existing zone
         // target is selected. For automation, an explicit target only expands: it takes unzoned cells that connect to
-        // it, as Designator_ZoneAdd does, and never cells of another zone or a new zone.
+        // it, as Designator_ZoneAdd does, and never cells of another zone or a new zone. With only such cells and the
+        // target selected, Designator_ZoneAdd.DesignateMultiCell adds them all to the target. Multiplayer mods sync
+        // that call.
         List<IntVec3> targetZoneCellsToAdd = null;
         if (explicitTargetZone != null)
         {
@@ -312,8 +318,11 @@ internal static class RimWorldArchitect
             {
                 if (explicitTargetZone != null)
                 {
-                    foreach (var cell in targetZoneCellsToAdd)
-                        explicitTargetZone.AddCell(cell);
+                    // Designator_ZoneAdd.SelectedZone is the selected zone. Select the target as its setter does.
+                    Find.Selector.ClearSelection();
+                    Find.Selector.Select(explicitTargetZone, playSound: false, forceDesignatorDeselect: false);
+                    if (targetZoneCellsToAdd.Count > 0)
+                        descriptor.Designator.DesignateMultiCell(targetZoneCellsToAdd);
                 }
                 // Mirror DesignatorManager.ProcessInputEvents: only designators without a drag style take single-cell
                 // clicks. Zones and other drag designators implement only DesignateMultiCell, which finalizes itself.
@@ -324,9 +333,6 @@ internal static class RimWorldArchitect
                 }
                 else
                     descriptor.Designator.DesignateMultiCell(acceptedCells);
-
-                if (explicitTargetZone != null)
-                    descriptor.Designator.Finalize(true);
             }
             catch (Exception ex)
             {
@@ -338,6 +344,28 @@ internal static class RimWorldArchitect
         if (!keepSelected)
             Find.DesignatorManager?.Deselect();
 
+        // In a multiplayer session, the designator call is a command that runs some frames later. Count the cells
+        // after it ran.
+        return RimBridgeMultiplayer.Settle(settled => DescribeAppliedDesignator(
+            designatorId, descriptor, map, dryRun, keepSelected, requestedCells, acceptedCells, rejectedCells,
+            explicitTargetZone, zonesBefore, zoneBefore, applyException, settled));
+    }
+
+    private static object DescribeAppliedDesignator(
+        string designatorId,
+        ArchitectDesignatorDescriptor descriptor,
+        Map map,
+        bool dryRun,
+        bool keepSelected,
+        List<IntVec3> requestedCells,
+        List<IntVec3> acceptedCells,
+        List<object> rejectedCells,
+        Zone explicitTargetZone,
+        HashSet<Zone> zonesBefore,
+        Dictionary<IntVec3, Zone> zoneBefore,
+        Exception applyException,
+        bool settled)
+    {
         var selectionState = CaptureSelectionState();
         var sampleCell = requestedCells.Count == 1 ? CreateCellInfoPayload(map, requestedCells[0]) : null;
         // The cells that this apply put into a zone of the placed type. A rectangle over two zones and the gap
@@ -372,8 +400,10 @@ internal static class RimWorldArchitect
         return new
         {
             success = applyException == null && acceptedCells.Count > 0 && !zoneMissing,
+            pending = zoneMissing && !settled ? true : (bool?)null,
             message = applyException != null
                 ? $"Applying architect designator '{designatorId}' failed: {applyException.Message}"
+                : zoneMissing && !settled ? RimBridgeMultiplayer.PendingMessage("the designator")
                 : zoneMissing ? $"Architect designator '{designatorId}' accepted {acceptedCells.Count} cell(s) but none of them is in a zone afterwards." : null,
             dryRun,
             designator = DescribeDesignator(descriptor, selectionState),
@@ -986,24 +1016,37 @@ internal static class RimWorldArchitect
         var areaManager = map.areaManager;
         if (areaManager == null)
             return Failure("The current map does not expose an area manager.");
-        if (!areaManager.TryMakeNewAllowed(out var area) || area == null)
-            return Failure("RimWorld could not create a new allowed area for the current map.");
+        // In a multiplayer session, TryMakeNewAllowed becomes a command and returns false. The new area is the one
+        // that is not in this list after the command ran.
+        var areasBefore = new HashSet<Area>(areaManager.AllAreas);
+        areaManager.TryMakeNewAllowed(out _);
 
-        if (!string.IsNullOrWhiteSpace(label))
-            area.SetLabel(label.Trim());
-
-        if (select)
-            Designator_AreaAllowed.selectedArea = area;
-
-        return new
+        return RimBridgeMultiplayer.Settle(settled =>
         {
-            success = true,
-            created = true,
-            area = DescribeArea(area),
-            selectedAllowedArea = DescribeArea(Designator_AreaAllowed.SelectedArea),
-            designatorState = CreateDesignatorStatePayload(),
-            state = RimWorldState.ToolStateSnapshot()
-        };
+            var area = areaManager.AllAreas.OfType<Area_Allowed>().FirstOrDefault(candidate => !areasBefore.Contains(candidate));
+            if (area == null)
+                return settled ? Failure("RimWorld could not create a new allowed area for the current map.") : new { success = false, pending = true, message = RimBridgeMultiplayer.PendingMessage("the new area") };
+
+            // The rename dialog sets RenamableLabel, which multiplayer mods sync. The label then follows as a second command.
+            if (!string.IsNullOrWhiteSpace(label))
+                area.RenamableLabel = label.Trim();
+
+            return RimBridgeMultiplayer.Settle(_ =>
+            {
+                if (select)
+                    Designator_AreaAllowed.selectedArea = area;
+
+                return (object)new
+                {
+                    success = true,
+                    created = true,
+                    area = DescribeArea(area),
+                    selectedAllowedArea = DescribeArea(Designator_AreaAllowed.SelectedArea),
+                    designatorState = CreateDesignatorStatePayload(),
+                    state = RimWorldState.ToolStateSnapshot()
+                };
+            });
+        });
     }
 
     public static object SelectAllowedAreaResponse(string areaId = null)
@@ -1095,17 +1138,19 @@ internal static class RimWorldArchitect
             return Failure($"Area '{areaId}' is not mutable and cannot be cleared through this helper.");
 
         var previousCellCount = area.TrueCount;
-        area.Clear();
+        RimBridgeSyncedActions.ClearArea(area);
 
-        return new
+        return RimBridgeMultiplayer.Settle(settled => new
         {
-            success = true,
+            success = area.TrueCount == 0,
+            pending = area.TrueCount == 0 || settled ? (bool?)null : true,
+            message = area.TrueCount == 0 ? null : settled ? $"Area '{areaId}' still has {area.TrueCount} cell(s)." : RimBridgeMultiplayer.PendingMessage("the area change"),
             previousCellCount,
             area = DescribeArea(area),
             selectedAllowedArea = DescribeArea(Designator_AreaAllowed.SelectedArea),
             designatorState = CreateDesignatorStatePayload(),
             state = RimWorldState.ToolStateSnapshot()
-        };
+        });
     }
 
     public static object DeleteAreaResponse(string areaId)

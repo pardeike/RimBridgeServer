@@ -221,7 +221,7 @@ Parameters: none.
 
 ### `rimworld/pause_game`
 
-Pause or unpause the game by its time speed
+Pause or unpause the game by its time speed. In a multiplayer session, the tool uses the synchronized clock of the session
 
 Returns:
 - timeSpeed is the time speed after the call. paused is true when the game does not run, also while a window, a long event or a cutscene forces a pause. forcePaused is true during such a forced pause. A forced pause does not change the time speed. So after an unpause the game runs when the forced pause ends.
@@ -231,7 +231,7 @@ Parameters:
 
 ### `rimworld/set_time_speed`
 
-Set RimWorld's current time speed directly; the boost for speed 4 (Ultrafast) is off by default, and this tool can turn it on or off
+Set RimWorld's current time speed directly; the boost for speed 4 (Ultrafast) is off by default, and this tool can turn it on or off. In a multiplayer session, the tool requests the speed from the synchronized clock of the session. Under lowest-wins voting, the slowest vote wins
 
 Parameters:
 - `speed` (`string`, `optional`, default `"Normal"`): Desired time speed: Paused, Normal, Fast, Superfast, or Ultrafast
@@ -239,7 +239,7 @@ Parameters:
 
 ### `rimworld/play_for`
 
-Unpause the current game at a requested time speed for a bounded real-time duration, then pause it again; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run
+Unpause the current game at a requested time speed for a bounded real-time duration, then pause it again; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run. In a multiplayer session, the tool uses the synchronized clock of the session
 
 Parameters:
 - `durationMs` (`int`, `required`): Real-time duration in milliseconds to keep the game unpaused before pausing it again
@@ -249,7 +249,7 @@ Parameters:
 
 ### `rimworld/play_until_letter`
 
-Unpause the current game at a requested time speed until a new right-side letter appears, then pause and return the new letter payload; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run
+Unpause the current game at a requested time speed until a new right-side letter appears, then pause and return the new letter payload; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run. In a multiplayer session, the tool uses the synchronized clock of the session
 
 Parameters:
 - `timeoutMs` (`int`, `optional`, default `1800000`): Maximum real-time wait in milliseconds before pausing and timing out
@@ -260,7 +260,7 @@ Parameters:
 
 ### `rimworld/step_game_ticks`
 
-Advance the paused game by an exact number of ticks, one tick per Unity update frame, mirroring RimWorld's Dev_TickOnce path while preserving render-frame boundaries
+Advance the paused game by an exact number of ticks, one tick per Unity update frame, mirroring RimWorld's Dev_TickOnce path while preserving render-frame boundaries. The tool refuses in a multiplayer session, because the server of the session runs the clock. Use rimworld/play_for there
 
 Parameters:
 - `ticks` (`int`, `optional`, default `1`): Number of game ticks to advance. Each requested tick is executed on a separate Unity update frame.
@@ -309,7 +309,7 @@ Parameters:
 
 ### `rimworld/execute_debug_action`
 
-Execute a supported RimWorld debug action leaf by stable path, including ToolMap actions targeted by cell or current-map thing. A pawn target can also be a pawn that a building of the current map holds, as with the debug tool of the game
+Execute a supported RimWorld debug action leaf by stable path, including ToolMap actions targeted by cell or current-map thing. A pawn target can also be a pawn that a building of the current map holds, as with the debug tool of the game. In a multiplayer session, the change runs on every peer. The player must have dev mode in the session
 
 Parameters:
 - `path` (`string`, `required`): Stable debug action path returned by the discovery tools
@@ -321,7 +321,7 @@ Parameters:
 
 ### `rimworld/set_debug_setting`
 
-Set a RimWorld debug setting toggle by stable path to a deterministic on/off state
+Set a RimWorld debug setting toggle by stable path to a deterministic on/off state. In a multiplayer session, the change runs on every peer. The player must have dev mode in the session
 
 Parameters:
 - `path` (`string`, `required`): Stable debug setting path returned by the discovery tools
@@ -434,7 +434,7 @@ Parameters: none.
 
 ### `rimworld/set_god_mode`
 
-Enable or disable RimWorld god mode deterministically
+Enable or disable RimWorld god mode deterministically. In a multiplayer session, the tool also tells the session, which keeps god mode for each player. The player must have dev mode in the session
 
 Parameters:
 - `enabled` (`bool`, `optional`, default `true`): True to enable god mode, false to disable it
@@ -469,7 +469,7 @@ Parameters:
 Apply an Architect designator to one cell or a rectangle, with optional dry-run validation, material and rotation. Zone designators create a new zone unless rimworld/set_zone_target chose an existing one. A designator that the Architect menu hides, for example because its research is not finished, is refused unless god mode is on
 
 Returns:
-- acceptedCellCount counts the cells that the designator accepts. For a zone, appliedCellCount counts the cells that this call put into a zone, and zone is the zone that got them. A target zone from rimworld/set_zone_target only grows. It takes unzoned cells that connect to it, as the game does. Cells of another zone and cells that do not connect are in rejectedCells with a reason. A fishing zone takes only cells of its own water type.
+- acceptedCellCount counts the cells that the designator accepts. For a zone, appliedCellCount counts the cells that this call put into a zone, and zone is the zone that got them. A target zone from rimworld/set_zone_target only grows. It takes unzoned cells that connect to it, as the game does. Cells of another zone and cells that do not connect are in rejectedCells with a reason. A fishing zone takes only cells of its own water type. In a multiplayer session, the counts come from the game state after the designator command ran. If the command did not run in time, pending is true.
 
 Parameters:
 - `designatorId` (`string`, `required`): Stable designator id returned by rimworld/list_architect_designators
@@ -856,13 +856,13 @@ Parameters:
 
 ### `rimworld/start_debug_game`
 
-Start RimWorld's built-in quick test colony from the main menu while honoring RimWorld's Pause on load preference
+Start RimWorld's built-in quick test colony from the main menu while honoring RimWorld's Pause on load preference. The tool refuses in a multiplayer session
 
 Parameters: none.
 
 ### `rimworld/start_debug_game_ready`
 
-Start RimWorld's built-in quick test colony from the main menu, honor RimWorld's Pause on load preference, and wait for the requested readiness level
+Start RimWorld's built-in quick test colony from the main menu, honor RimWorld's Pause on load preference, and wait for the requested readiness level. The tool refuses in a multiplayer session
 
 Parameters:
 - `timeoutMs` (`int`, `optional`, default `120000`): Maximum time to wait in milliseconds
@@ -874,7 +874,7 @@ Parameters:
 
 ### `rimworld/go_to_main_menu`
 
-Return to the RimWorld main menu entry scene, or no-op if already there
+Return to the RimWorld main menu entry scene, or no-op if already there. In a multiplayer session, the tool leaves the session through the cleanup of the multiplayer mod
 
 Parameters: none.
 
@@ -1159,7 +1159,7 @@ Parameters:
 
 ### `rimworld/spawn_thing`
 
-Spawn a thing or a generated pawn on the current map at a target cell
+Spawn a thing or a generated pawn on the current map at a target cell. In a multiplayer session, the change runs on every peer. The player must have dev mode in the session
 
 Returns:
 - The spawned thing. A thing made from stuff uses the default stuff of its def, and stuff reports it. A thing that can have a faction, such as a building, belongs to the player, as with the game's own debug spawner. An insect cocoon belongs to the insects. A thing that is larger than one cell must fit in the map, and the target cell is its center cell. A pawn also reports pawnKindDef, faction and factionIsPlayer. If a pawn race does not have exactly one pawn kind, the call fails. pawnKinds then lists the kinds of that race.
@@ -1172,14 +1172,14 @@ Parameters:
 
 ### `rimworld/save_game`
 
-Save the current game to a named save
+Save the current game to a named save. In a multiplayer session, the tool saves through the save of the multiplayer mod
 
 Parameters:
 - `saveName` (`string`, `required`): Save name without extension
 
 ### `rimworld/load_game`
 
-Load a named RimWorld save after verifying every recorded mod is active unless ignoreModCompatibility is true
+Load a named RimWorld save after verifying every recorded mod is active unless ignoreModCompatibility is true. The tool refuses in a multiplayer session
 
 Parameters:
 - `saveName` (`string`, `required`): Save name without extension
@@ -1187,7 +1187,7 @@ Parameters:
 
 ### `rimworld/load_game_ready`
 
-Load a named RimWorld save after verifying every recorded mod is active unless ignoreModCompatibility is true, then wait until the requested readiness level
+Load a named RimWorld save after verifying every recorded mod is active unless ignoreModCompatibility is true, then wait until the requested readiness level. The tool refuses in a multiplayer session
 
 Parameters:
 - `saveName` (`string`, `required`): Save name without extension

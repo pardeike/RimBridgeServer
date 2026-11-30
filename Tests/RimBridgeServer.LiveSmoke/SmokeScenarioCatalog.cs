@@ -71,7 +71,7 @@ internal static partial class SmokeScenarioCatalog
 
     private static IReadOnlyDictionary<string, SmokeScenarioDefinition> WithRegressionScenarios(Dictionary<string, SmokeScenarioDefinition> definitions)
     {
-        foreach (var (name, definition) in RegressionScenarios().Concat(UiScenarios()))
+        foreach (var (name, definition) in RegressionScenarios().Concat(UiScenarios()).Concat(MultiplayerScenarios()))
             definitions.Add(name, definition);
         return definitions;
     }

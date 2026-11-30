@@ -224,6 +224,15 @@ Suggested types:
 - `ExecutionMode`
 - `OperationStatus`
 
+#### Multiplayer sessions
+
+A lockstep multiplayer mod turns calls from interface code into commands that every peer runs later. The bridge's Root.Update work is interface code. `IMultiplayerAdapter` connects one such mod. `RwmtMultiplayerAdapter` binds the rwmt Multiplayer mod by reflection at `[StaticConstructorOnStartup]`, after its loader mod has loaded `Multiplayer.dll`.
+
+- `BuiltInCapabilityModuleProvider` waits after each call until this peer ran the commands of the call. A tool returns `RimBridgeMultiplayer.Settle(...)` when it checks a result. The provider runs that check after the wait.
+- `RimBridgeClock` is the clock for every tool: the TickManager without a session, the session's synchronized clock in a session.
+- `RimBridgeSyncedActions` holds the bridge's own changes that no vanilla method syncs. The adapter registers them as sync methods, so they run on every peer.
+- `MultiplayerToolPolicy` refuses the few tools that a session cannot route: loading a game, and debug tools without dev mode. `RimWorldTickStepper` refuses tick stepping.
+
 ### 3. Capability modules
 
 Capabilities should be grouped by domain, with each domain owning request normalization and response shaping for its own area.

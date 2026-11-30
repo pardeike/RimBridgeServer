@@ -119,15 +119,18 @@ internal sealed class SelectionCapabilityModule
             };
         }
 
+        // In a multiplayer session, the Drafted setter is a command that runs some frames later.
         toggle.toggleAction();
-        return new
+        return RimBridgeMultiplayer.Settle(settled => new
         {
             success = pawn.drafter.Drafted == drafted,
-            changed = true,
+            pending = pawn.drafter.Drafted == drafted || settled ? (bool?)null : true,
+            message = pawn.drafter.Drafted == drafted || settled ? null : RimBridgeMultiplayer.PendingMessage("the draft change"),
+            changed = pawn.drafter.Drafted == drafted,
             pawn = label,
             pawnInfo = RimWorldState.DescribePawn(pawn),
             drafted = pawn.drafter.Drafted
-        };
+        });
     }
 
     public object GetPawnDetails(string pawnName = null, string pawnId = null)

@@ -243,7 +243,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Debug Actions And Mods", "Pause or unpause the game")]
-    [Tool("rimworld/pause_game", Description = "Pause or unpause the game by its time speed",
+    [Tool("rimworld/pause_game", Description = "Pause or unpause the game by its time speed. In a multiplayer session, the tool uses the synchronized clock of the session",
         ResultDescription = "timeSpeed is the time speed after the call. paused is true when the game does not run, also while a window, a long event or a cutscene forces a pause. forcePaused is true during such a forced pause. A forced pause does not change the time speed. So after an unpause the game runs when the forced pause ends.")]
     public object PauseGame([ToolParameter(Description = "True to pause, false to unpause")] bool pause = true)
     {
@@ -251,7 +251,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Debug Actions And Mods", "Set RimWorld's current time speed directly; the boost for speed 4 (Ultrafast) is off by default, and this tool can turn it on or off")]
-    [Tool("rimworld/set_time_speed", Description = "Set RimWorld's current time speed directly; the boost for speed 4 (Ultrafast) is off by default, and this tool can turn it on or off")]
+    [Tool("rimworld/set_time_speed", Description = "Set RimWorld's current time speed directly; the boost for speed 4 (Ultrafast) is off by default, and this tool can turn it on or off. In a multiplayer session, the tool requests the speed from the synchronized clock of the session. Under lowest-wins voting, the slowest vote wins")]
     public object SetTimeSpeed(
         [ToolParameter(Description = "Desired time speed: Paused, Normal, Fast, Superfast, or Ultrafast")] string speed = "Normal",
         [ToolParameter(Description = "When set, change RimWorld's private TickManager.UltraSpeedBoost flag. It is off by default and process-wide, so it also affects normal play until turned off; leave null to preserve the current value.")] bool? ultraSpeedBoost = null)
@@ -260,7 +260,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Debug Actions And Mods", "Unpause the current game at a requested time speed for a bounded real-time duration, then pause it again; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run")]
-    [Tool("rimworld/play_for", Description = "Unpause the current game at a requested time speed for a bounded real-time duration, then pause it again; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run")]
+    [Tool("rimworld/play_for", Description = "Unpause the current game at a requested time speed for a bounded real-time duration, then pause it again; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run. In a multiplayer session, the tool uses the synchronized clock of the session")]
     public object PlayFor(
         [ToolParameter(Description = "Real-time duration in milliseconds to keep the game unpaused before pausing it again")] int durationMs,
         [ToolParameter(Description = "Desired play speed while the game is running: Normal, Fast, Superfast, or Ultrafast")] string speed = "Normal",
@@ -271,7 +271,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Debug Actions And Mods", "Unpause the current game at a requested time speed until a new right-side letter appears, then pause and return the new letter payload; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run")]
-    [Tool("rimworld/play_until_letter", Description = "Unpause the current game at a requested time speed until a new right-side letter appears, then pause and return the new letter payload; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run")]
+    [Tool("rimworld/play_until_letter", Description = "Unpause the current game at a requested time speed until a new right-side letter appears, then pause and return the new letter payload; speed 4 (Ultrafast) is boosted for the duration of the run, and forced-normal-speed slowdown can optionally be suppressed during the run. In a multiplayer session, the tool uses the synchronized clock of the session")]
     public object PlayUntilLetter(
         [ToolParameter(Description = "Maximum real-time wait in milliseconds before pausing and timing out")] int timeoutMs = 1800000,
         [ToolParameter(Description = "Desired play speed while waiting: Normal, Fast, Superfast, or Ultrafast")] string speed = "Normal",
@@ -283,7 +283,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Debug Actions And Mods", "Advance the paused game by an exact number of ticks, one tick per Unity update frame, mirroring RimWorld's Dev_TickOnce path while preserving render-frame boundaries")]
-    [Tool("rimworld/step_game_ticks", Description = "Advance the paused game by an exact number of ticks, one tick per Unity update frame, mirroring RimWorld's Dev_TickOnce path while preserving render-frame boundaries")]
+    [Tool("rimworld/step_game_ticks", Description = "Advance the paused game by an exact number of ticks, one tick per Unity update frame, mirroring RimWorld's Dev_TickOnce path while preserving render-frame boundaries. The tool refuses in a multiplayer session, because the server of the session runs the clock. Use rimworld/play_for there")]
     public object StepGameTicks(
         [ToolParameter(Description = "Number of game ticks to advance. Each requested tick is executed on a separate Unity update frame.")] int ticks = 1,
         [ToolParameter(Description = "Maximum time to wait in milliseconds before cancelling the step request")] int timeoutMs = 10000,
@@ -336,7 +336,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Debug Actions And Mods", "Execute direct, pawn-target, or map-target RimWorld debug actions by stable path")]
-    [Tool("rimworld/execute_debug_action", Description = "Execute a supported RimWorld debug action leaf by stable path, including ToolMap actions targeted by cell or current-map thing. A pawn target can also be a pawn that a building of the current map holds, as with the debug tool of the game")]
+    [Tool("rimworld/execute_debug_action", Description = "Execute a supported RimWorld debug action leaf by stable path, including ToolMap actions targeted by cell or current-map thing. A pawn target can also be a pawn that a building of the current map holds, as with the debug tool of the game. In a multiplayer session, the change runs on every peer. The player must have dev mode in the session")]
     public object ExecuteDebugAction(
         [ToolParameter(Description = "Stable debug action path returned by the discovery tools")] string path,
         [ToolParameter(Description = "Optional current-map pawn name for ToolMapForPawns debug actions")] string pawnName = null,
@@ -349,7 +349,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Debug Actions And Mods", "Set a RimWorld debug setting toggle by stable path to a deterministic on/off state")]
-    [Tool("rimworld/set_debug_setting", Description = "Set a RimWorld debug setting toggle by stable path to a deterministic on/off state")]
+    [Tool("rimworld/set_debug_setting", Description = "Set a RimWorld debug setting toggle by stable path to a deterministic on/off state. In a multiplayer session, the change runs on every peer. The player must have dev mode in the session")]
     public object SetDebugSetting(
         [ToolParameter(Description = "Stable debug setting path returned by the discovery tools")] string path,
         [ToolParameter(Description = "Desired enabled state")] bool enabled)
@@ -464,7 +464,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Architect And Map State", "Enable or disable RimWorld god mode deterministically")]
-    [Tool("rimworld/set_god_mode", Description = "Enable or disable RimWorld god mode deterministically")]
+    [Tool("rimworld/set_god_mode", Description = "Enable or disable RimWorld god mode deterministically. In a multiplayer session, the tool also tells the session, which keeps god mode for each player. The player must have dev mode in the session")]
     public object SetGodMode([ToolParameter(Description = "True to enable god mode, false to disable it")] bool enabled = true)
     {
         return InvokeAlias(Arguments((nameof(enabled), enabled)));
@@ -499,7 +499,7 @@ public class RimBridgeTools
 
     [ReadmeTool("Architect And Map State", "Apply an Architect designator to one cell or a rectangle, with optional dry-run validation, material and rotation; zone designators create a new zone unless rimworld/set_zone_target chose an existing one")]
     [Tool("rimworld/apply_architect_designator", Description = "Apply an Architect designator to one cell or a rectangle, with optional dry-run validation, material and rotation. Zone designators create a new zone unless rimworld/set_zone_target chose an existing one. A designator that the Architect menu hides, for example because its research is not finished, is refused unless god mode is on",
-        ResultDescription = "acceptedCellCount counts the cells that the designator accepts. For a zone, appliedCellCount counts the cells that this call put into a zone, and zone is the zone that got them. A target zone from rimworld/set_zone_target only grows. It takes unzoned cells that connect to it, as the game does. Cells of another zone and cells that do not connect are in rejectedCells with a reason. A fishing zone takes only cells of its own water type.")]
+        ResultDescription = "acceptedCellCount counts the cells that the designator accepts. For a zone, appliedCellCount counts the cells that this call put into a zone, and zone is the zone that got them. A target zone from rimworld/set_zone_target only grows. It takes unzoned cells that connect to it, as the game does. Cells of another zone and cells that do not connect are in rejectedCells with a reason. A fishing zone takes only cells of its own water type. In a multiplayer session, the counts come from the game state after the designator command ran. If the command did not run in time, pending is true.")]
     public object ApplyArchitectDesignator(
         [ToolParameter(Description = "Stable designator id returned by rimworld/list_architect_designators")] string designatorId,
         [ToolParameter(Description = "Target cell x coordinate")] int x,
@@ -930,14 +930,14 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("UI And Input", "Start RimWorld's built-in quick test colony from the main menu while honoring RimWorld's Pause on load preference")]
-    [Tool("rimworld/start_debug_game", Description = "Start RimWorld's built-in quick test colony from the main menu while honoring RimWorld's Pause on load preference")]
+    [Tool("rimworld/start_debug_game", Description = "Start RimWorld's built-in quick test colony from the main menu while honoring RimWorld's Pause on load preference. The tool refuses in a multiplayer session")]
     public object StartDebugGame()
     {
         return InvokeAlias();
     }
 
     [ReadmeTool("UI And Input", "Start RimWorld's built-in quick test colony from the main menu, honor RimWorld's Pause on load preference, and wait for the requested readiness level")]
-    [Tool("rimworld/start_debug_game_ready", Description = "Start RimWorld's built-in quick test colony from the main menu, honor RimWorld's Pause on load preference, and wait for the requested readiness level")]
+    [Tool("rimworld/start_debug_game_ready", Description = "Start RimWorld's built-in quick test colony from the main menu, honor RimWorld's Pause on load preference, and wait for the requested readiness level. The tool refuses in a multiplayer session")]
     public object StartDebugGameReady(
         [ToolParameter(Description = "Maximum time to wait in milliseconds")] int timeoutMs = 120000,
         [ToolParameter(Description = "Polling interval in milliseconds")] int pollIntervalMs = 50,
@@ -950,7 +950,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("UI And Input", "Return to the RimWorld main menu entry scene, or no-op if already there")]
-    [Tool("rimworld/go_to_main_menu", Description = "Return to the RimWorld main menu entry scene, or no-op if already there")]
+    [Tool("rimworld/go_to_main_menu", Description = "Return to the RimWorld main menu entry scene, or no-op if already there. In a multiplayer session, the tool leaves the session through the cleanup of the multiplayer mod")]
     public object GoToMainMenu()
     {
         return InvokeAlias();
@@ -1244,7 +1244,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Save/Load And Spawning", "Spawn a thing or a generated pawn on the current map at a target cell")]
-    [Tool("rimworld/spawn_thing", Description = "Spawn a thing or a generated pawn on the current map at a target cell",
+    [Tool("rimworld/spawn_thing", Description = "Spawn a thing or a generated pawn on the current map at a target cell. In a multiplayer session, the change runs on every peer. The player must have dev mode in the session",
         ResultDescription = "The spawned thing. A thing made from stuff uses the default stuff of its def, and stuff reports it. A thing that can have a faction, such as a building, belongs to the player, as with the game's own debug spawner. An insect cocoon belongs to the insects. A thing that is larger than one cell must fit in the map, and the target cell is its center cell. A pawn also reports pawnKindDef, faction and factionIsPlayer. If a pawn race does not have exactly one pawn kind, the call fails. pawnKinds then lists the kinds of that race.")]
     public object SpawnThing(
         [ToolParameter(Description = "ThingDef defName to spawn. A pawn race ThingDef or a PawnKindDef defName spawns a generated pawn with the kind's default faction.")] string defName,
@@ -1256,14 +1256,14 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Save/Load And Spawning", "Save the current game to a named save")]
-    [Tool("rimworld/save_game", Description = "Save the current game to a named save")]
+    [Tool("rimworld/save_game", Description = "Save the current game to a named save. In a multiplayer session, the tool saves through the save of the multiplayer mod")]
     public object SaveGame([ToolParameter(Description = "Save name without extension")] string saveName)
     {
         return InvokeAlias(Arguments((nameof(saveName), saveName)));
     }
 
     [ReadmeTool("Save/Load And Spawning", "Load a named RimWorld save after verifying every recorded mod is active, with an explicit compatibility-check override")]
-    [Tool("rimworld/load_game", Description = "Load a named RimWorld save after verifying every recorded mod is active unless ignoreModCompatibility is true")]
+    [Tool("rimworld/load_game", Description = "Load a named RimWorld save after verifying every recorded mod is active unless ignoreModCompatibility is true. The tool refuses in a multiplayer session")]
     public object LoadGame(
         [ToolParameter(Description = "Save name without extension")] string saveName,
         [ToolParameter(Description = "Load even when recorded mods are missing or compatibility metadata cannot be read")] bool ignoreModCompatibility = false)
@@ -1272,7 +1272,7 @@ public class RimBridgeTools
     }
 
     [ReadmeTool("Save/Load And Spawning", "Load a named RimWorld save with an explicit compatibility-check override, then wait until the requested readiness level")]
-    [Tool("rimworld/load_game_ready", Description = "Load a named RimWorld save after verifying every recorded mod is active unless ignoreModCompatibility is true, then wait until the requested readiness level")]
+    [Tool("rimworld/load_game_ready", Description = "Load a named RimWorld save after verifying every recorded mod is active unless ignoreModCompatibility is true, then wait until the requested readiness level. The tool refuses in a multiplayer session")]
     public object LoadGameReady(
         [ToolParameter(Description = "Save name without extension")] string saveName,
         [ToolParameter(Description = "Maximum time to wait in milliseconds")] int timeoutMs = 120000,

@@ -34,6 +34,7 @@ internal static class RimWorldWaits
                 diagnostics = RimBridgeExtensionDiscovery.GetDiagnostics()
             },
             patches = RimBridgePatches.DescribeStatus(),
+            multiplayer = RimBridgeMultiplayer.Adapter == null ? null : new { adapter = RimBridgeMultiplayer.Adapter.Name, inSession = RimBridgeMultiplayer.InSession },
             recentOperationCount = journal.OperationCount,
             trackedOperationCount = journal.OperationCount,
             operationJournalCapacity = journal.MaxOperations,
@@ -79,7 +80,7 @@ internal static class RimWorldWaits
             var satisfied = !previousGameStillLoaded && readinessEvaluation.IsSatisfied(target);
             var state = RimWorldState.ToolStateSnapshot(status);
 
-            if (satisfied && pauseIfNeeded && status.HasCurrentGame && Find.TickManager != null && Find.TickManager.CurTimeSpeed != TimeSpeed.Paused)
+            if (satisfied && pauseIfNeeded && status.HasCurrentGame && RimBridgeClock.Read() is { Available: true, Speed: not TimeSpeed.Paused })
             {
                 LifecycleCapabilityModule.SetTimeSpeedPaused(true);
                 status = RimWorldState.ReadStatus();

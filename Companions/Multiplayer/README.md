@@ -14,7 +14,7 @@ DLLs are excluded. These controls are test tools, not player mod payload.
 | Tool | Behavior |
 | --- | --- |
 | `multiplayer/status` | Read availability, assembly identity, native session/player states, faction IDs, current map, world/map clocks, selected map speed and native rate multiplier, desync flag, windows and game tick. |
-| `multiplayer/host_local` | Host a loaded single-player map or native saved replay on loopback. Optional port, in-memory username, config synchronization, asynchronous time, multiple factions and diagnostic stack capture. Steam, LAN advertisement and arbiter are off. |
+| `multiplayer/host_local` | Host a loaded single-player map or native saved replay on loopback. Optional port, in-memory username, config synchronization, asynchronous time, multiple factions, dev mode for every player and diagnostic stack capture. Steam, LAN advertisement and arbiter are off. |
 | `multiplayer/join_local` | Join loopback from the main menu using a distinct in-memory username. |
 | `multiplayer/leave` | Run native session cleanup and return to the main menu without saving. Retain saves and the process; leave an idle single-player game alone. |
 | `multiplayer/change_faction` | Submit the native join-faction packet for an existing player faction in a live multifaction session and select its first map, as the native Join button does. Poll status for completion. |
@@ -29,8 +29,9 @@ fixture on the host, call `host_local`, and poll `status` until `hostReady` is
 true before calling `join_local` on the client. Poll
 `status` until the native player states report both players playing. Initiation
 success does not prove connection, simulation agreement or compatibility.
-Do not use bridge tick stepping or directly mutate gameplay state on one
-client to simulate synchronized Multiplayer commands.
+In a session, the core bridge tools route their changes through Multiplayer
+and wait for their own commands on the calling peer. Other peers run the
+same commands at the same tick, some frames later. Tick stepping refuses.
 Faction setup uses Multiplayer's own validation, pages, pawn transfer and
 creation commands. The bridge does not construct faction data or generate a
 colony itself. Site selection and opening pages use isolated UI randomness;

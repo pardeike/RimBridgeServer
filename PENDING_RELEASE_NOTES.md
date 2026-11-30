@@ -1,0 +1,2 @@
+- The tools work in a Multiplayer session. A tool waits until the session has run its commands, so a new stockpile no longer reports failure before it appears (#36).
+- In a session, the time tools use the session's clock. Spawns, area clears, zone targets and debug actions run for every player, and tick stepping and loading refuse.

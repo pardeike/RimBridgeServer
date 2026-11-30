@@ -247,7 +247,11 @@ internal static class RimWorldDebugActions
 
         try
         {
-            if (assessment.Kind == DebugActionExecutionKind.PawnTarget)
+            if (RimBridgeMultiplayer.InSession)
+            {
+                EnterAsPlayer(node, assessment.Kind, assessment.Kind == DebugActionExecutionKind.PawnTarget ? targetPawn.PositionHeld : mapTarget?.Cell);
+            }
+            else if (assessment.Kind == DebugActionExecutionKind.PawnTarget)
             {
                 node.pawnAction?.Invoke(targetPawn);
             }
@@ -289,20 +293,49 @@ internal static class RimWorldDebugActions
             };
         }
 
-        RefreshNode(node);
-        var completed = CaptureExecution();
-        return new
+        return RimBridgeMultiplayer.Settle(settled =>
         {
-            success = true,
-            path = normalizedPath,
-            node = DescribeNode(node),
-            targetPawn = targetPawn == null ? null : RimWorldState.DescribePawn(targetPawn),
-            mapTarget = DescribeMapTarget(mapTarget),
-            stateBefore = before.State,
-            stateAfter = completed.State,
-            effects = DescribeEffects(before, completed),
-            followUp = DescribeMapTargetFollowUp(before, completed)
-        };
+            RefreshNode(node);
+            var completed = CaptureExecution();
+            return new
+            {
+                success = settled,
+                pending = settled ? (bool?)null : true,
+                message = settled ? null : RimBridgeMultiplayer.PendingMessage("the debug action"),
+                path = normalizedPath,
+                node = DescribeNode(node),
+                targetPawn = targetPawn == null ? null : RimWorldState.DescribePawn(targetPawn),
+                mapTarget = DescribeMapTarget(mapTarget),
+                stateBefore = before.State,
+                stateAfter = completed.State,
+                effects = DescribeEffects(before, completed),
+                followUp = DescribeMapTargetFollowUp(before, completed)
+            };
+        });
+    }
+
+    // Multiplayer mods sync a debug action that the game enters through DebugActionNode.Enter, as from the debug
+    // menu. Enter sets a debug tool for a map or pawn action. The tool then gets one click at the target cell, as from
+    // a player. A pawn tool acts on every pawn at that cell, as in the game.
+    private static void EnterAsPlayer(DebugActionNode node, DebugActionExecutionKind kind, IntVec3? targetCell)
+    {
+        var previousTool = DebugTools.curTool;
+        node.Enter(null);
+        if (kind == DebugActionExecutionKind.Direct)
+            return;
+
+        // A world target uses the world tile under the pointer, as the direct call does without a session.
+        int? pointerToken = targetCell == null ? null : RimBridgeVirtualPointer.PushTransientOverride(RimWorldState.CellCenter(targetCell.Value).MapToUIPosition());
+        try
+        {
+            DebugTools.curTool?.clickAction?.Invoke();
+        }
+        finally
+        {
+            if (pointerToken != null)
+                RimBridgeVirtualPointer.PopTransientOverride(pointerToken.Value);
+            DebugTools.curTool = previousTool;
+        }
     }
 
     public static object SetDebugSettingResponse(string path, bool enabled)
@@ -341,7 +374,10 @@ internal static class RimWorldDebugActions
 
         try
         {
-            node.action?.Invoke();
+            if (RimBridgeMultiplayer.InSession)
+                EnterAsPlayer(node, DebugActionExecutionKind.Direct, null);
+            else
+                node.action?.Invoke();
         }
         catch (Exception ex)
         {
@@ -361,6 +397,11 @@ internal static class RimWorldDebugActions
             };
         }
 
+        return RimBridgeMultiplayer.Settle(settled => DescribeDebugSetting(node, normalizedPath, enabled, previousValue, before, settled));
+    }
+
+    private static object DescribeDebugSetting(DebugActionNode node, string normalizedPath, bool enabled, bool previousValue, ExecutionCapture before, bool settled)
+    {
         RefreshNode(node);
         var completed = CaptureExecution();
         var currentValue = node.On;
@@ -369,8 +410,9 @@ internal static class RimWorldDebugActions
             return new
             {
                 success = false,
+                pending = settled ? (bool?)null : true,
                 changed = currentValue != previousValue,
-                message = $"Debug setting '{normalizedPath}' did not reach the requested value '{enabled}'.",
+                message = settled ? $"Debug setting '{normalizedPath}' did not reach the requested value '{enabled}'." : RimBridgeMultiplayer.PendingMessage("the debug setting"),
                 path = normalizedPath,
                 value = currentValue,
                 node = DescribeNode(node),

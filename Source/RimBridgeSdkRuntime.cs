@@ -390,16 +390,16 @@ internal sealed class RimBridgeGameClock : IRimBridgeGameClock
             var startTicks = CurrentTicksGame();
             var targetTicks = startTicks + ticks;
             var stopwatch = Stopwatch.StartNew();
-            if (options.ForceNormalSpeed && Current.Game != null && Find.TickManager != null && Find.TickManager.CurTimeSpeed == TimeSpeed.Paused)
-                Find.TickManager.CurTimeSpeed = TimeSpeed.Normal;
+            if (options.ForceNormalSpeed && RimBridgeClock.Read() is { Available: true, Speed: TimeSpeed.Paused })
+                RimBridgeClock.SetSpeed(TimeSpeed.Normal);
 
             while (CurrentTicksGame() < targetTicks)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (options.TimeoutMs > 0 && stopwatch.ElapsedMilliseconds > options.TimeoutMs)
                 {
-                    if (options.PauseWhenDone && Current.Game != null && Find.TickManager != null)
-                        Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+                    if (options.PauseWhenDone)
+                        RimBridgeClock.SetPaused(true);
 
                     return new RimBridgeTickResult
                     {
@@ -418,8 +418,8 @@ internal sealed class RimBridgeGameClock : IRimBridgeGameClock
                 await NextFrameAsync(cancellationToken).ConfigureAwait(true);
             }
 
-            if (options.PauseWhenDone && Current.Game != null && Find.TickManager != null)
-                Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+            if (options.PauseWhenDone)
+                RimBridgeClock.SetPaused(true);
 
             return new RimBridgeTickResult
             {
@@ -513,7 +513,7 @@ internal sealed class RimBridgeGameClock : IRimBridgeGameClock
 
     private static int CurrentTicksGame()
     {
-        return Current.Game?.tickManager?.TicksGame ?? 0;
+        return RimBridgeClock.Read().Ticks;
     }
 
     private static RimBridgeTickResult ToSdkTickResult(RimWorldTickStepper.StepSnapshot snapshot)

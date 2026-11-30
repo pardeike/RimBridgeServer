@@ -83,6 +83,12 @@ internal sealed class BuiltInCapabilityModuleProvider : IRimBridgeCapabilityProv
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        var toolName = descriptor.Aliases.FirstOrDefault() ?? descriptor.Id;
+        var refusal = MultiplayerToolPolicy.Refusal(toolName, invocation.Arguments);
+        if (refusal != null)
+            return Task.FromResult(OperationEnvelope.Completed(invocation.OperationId, descriptor.Id, invocation.RequestedAtUtc, refusal));
+
+        var sentBefore = RimBridgeMultiplayer.SentSequence;
         var envelope = _runner.Run(() => method.Invoke(_module, BindArguments(method, invocation.Arguments)), new OperationExecutionOptions
         {
             OperationId = invocation.OperationId,
@@ -96,7 +102,52 @@ internal sealed class BuiltInCapabilityModuleProvider : IRimBridgeCapabilityProv
             CancellationCode = "capability.cancelled"
         });
 
-        return Task.FromResult(envelope);
+        return Task.FromResult(SettleMultiplayerCommands(envelope, sentBefore));
+    }
+
+    // In a multiplayer session, a call can send commands that the game runs some frames later. Wait for them, so that
+    // the result and the next call see their effect. A deferred result makes its check after the wait.
+    private static OperationEnvelope SettleMultiplayerCommands(OperationEnvelope envelope, long sentBefore)
+    {
+        if (envelope.Result is not MultiplayerDeferredResult && RimBridgeMultiplayer.SentSequence == sentBefore)
+            return envelope;
+
+        var pending = RimBridgeMultiplayer.WaitForOwnCommands(sentBefore);
+        // A check can send a command too, for example a label after a new area. Allow a short chain.
+        for (var step = 0; step < 4 && envelope.Result is MultiplayerDeferredResult deferred; step++)
+        {
+            var sentBeforeStep = RimBridgeMultiplayer.SentSequence;
+            var settled = pending == 0;
+            try
+            {
+                envelope.Result = RimBridgeMainThread.Invoke(() => deferred.Complete(settled), timeoutMs: 0);
+            }
+            catch (Exception ex)
+            {
+                return OperationEnvelope.Failed(envelope.OperationId, envelope.CapabilityId, envelope.StartedAtUtc, new OperationError
+                {
+                    Code = "capability.failed",
+                    Message = ex.Message,
+                    ExceptionType = ex.GetType().FullName ?? string.Empty
+                });
+            }
+
+            envelope.HasResult = envelope.Result != null;
+            if (RimBridgeMultiplayer.SentSequence != sentBeforeStep)
+                pending += RimBridgeMultiplayer.WaitForOwnCommands(sentBeforeStep);
+        }
+
+        if (pending > 0)
+        {
+            envelope.Warnings ??= [];
+            envelope.Warnings.Add(new OperationWarning
+            {
+                Code = "multiplayer.command_pending",
+                Message = RimBridgeMultiplayer.PendingMessage($"{pending} command(s) of this call")
+            });
+        }
+
+        return envelope;
     }
 
     private static object[] BindArguments(MethodInfo method, IDictionary<string, object> arguments)

@@ -23,6 +23,9 @@ internal static class RimWorldTickStepper
         var availabilityError = ValidatePlayableGame();
         if (availabilityError != null)
             return StepSnapshot.Failed(availabilityError, CurrentTicksGame(), RimWorldState.ToolStateSnapshot());
+        // DoSingleTick runs one peer's simulation outside the session's schedule and desyncs it.
+        if (RimBridgeMultiplayer.InSession)
+            return StepSnapshot.Failed($"{RimBridgeMultiplayer.Adapter.Name} runs the game clock on its server, so the bridge cannot step single ticks. Use rimworld/play_for. It reports the ticks that passed.", CurrentTicksGame(), RimWorldState.ToolStateSnapshot());
 
         if (pauseFirst)
             Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;

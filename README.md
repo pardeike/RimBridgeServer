@@ -160,6 +160,10 @@ Use `rimworld/get_ui_layout` when visual verification needs something more preci
 
 Pass those ids to `rimworld/take_screenshot` as `clipTargetId` to crop a screenshot around a dialog, a window surface, a button, a label row, or a scroll viewport. For scroll views, use the element's `scroll` payload to read current offsets and limits, then call `rimworld/scroll_ui_target` with a delta or absolute target offset before capturing the next layout or cropped screenshot.
 
+## Multiplayer Sessions
+
+RimBridgeServer works in a live session of the Multiplayer mod. Multiplayer turns many game calls into commands that every player runs a few frames later. A tool waits until the session has run its commands, so the result shows the change. The time tools use the clock of the session. Changes that Multiplayer does not sync, such as a spawn or an area clear, go through sync methods of the bridge and run for every player. Debug tools need dev mode in the session. Tick stepping and loading a save refuse while a session runs.
+
 ## Development Companions
 
 `Companions/Multiplayer` is an optional test companion that drives the Multiplayer mod's native local host/join, faction, time-speed, save/replay and loading-diagnostics flows through RimBridgeServer. The main build builds it, and Mods-folder deployment puts its DLL in the sibling `BridgeTools/Multiplayer` folder; it is never part of the player mod ZIP. See [Companions/Multiplayer/README.md](Companions/Multiplayer/README.md).

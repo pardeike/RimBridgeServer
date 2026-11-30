@@ -73,8 +73,9 @@ internal static class RimWorldState
         var hasCurrentGame = Current.Game != null;
         var currentMap = Find.CurrentMap;
         var mapCount = hasCurrentGame ? Find.Maps?.Count(map => map != null) ?? 0 : 0;
-        var paused = hasCurrentGame && Find.TickManager?.Paused == true;
-        var timeSpeed = hasCurrentGame ? Find.TickManager?.CurTimeSpeed.ToString() : null;
+        var clock = hasCurrentGame ? RimBridgeClock.Read() : default;
+        var paused = clock.Available && clock.Paused;
+        var timeSpeed = clock.Available ? clock.Speed.ToString() : null;
         var screenFading = ScreenFader.IsFading();
         var fadeOverlayAlpha = Mathf.Clamp01(ScreenFader.CurrentInstantColor().a);
 

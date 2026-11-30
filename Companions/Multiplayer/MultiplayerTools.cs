@@ -18,8 +18,8 @@ public sealed class MultiplayerTools
     [Tool("multiplayer/status", Description = "Read the optional Multiplayer session, native player states, desync flag and game tick. No connection or gameplay mutation. A started connection is not a joined session.")]
     public static Task<object> Status(IRimBridgeContext ctx) => ctx.MainThread.InvokeAsync(StatusCore);
 
-    [Tool("multiplayer/host_local", Description = "Host a loaded single-player map or native saved replay through Multiplayer's own hosting flow. Binds only 127.0.0.1; Steam, LAN advertisement and arbiter are disabled. Returns initiation, not completed hosting. Poll multiplayer/status.")]
-    public static Task<object> HostLocal(IRimBridgeContext ctx, string username = "FogHost", int port = 30502, bool syncConfigs = true, bool asyncTime = false, bool multifaction = false, bool desyncTraces = false)
+    [Tool("multiplayer/host_local", Description = "Host a loaded single-player map or native saved replay through Multiplayer's own hosting flow. Binds only 127.0.0.1; Steam, LAN advertisement and arbiter are disabled. devMode allows dev mode for every player. Returns initiation, not completed hosting. Poll multiplayer/status.")]
+    public static Task<object> HostLocal(IRimBridgeContext ctx, string username = "FogHost", int port = 30502, bool syncConfigs = true, bool asyncTime = false, bool multifaction = false, bool desyncTraces = false, bool devMode = false)
         => ctx.MainThread.InvokeAsync<object>(() =>
         {
             ValidateConnection(username, port);
@@ -49,12 +49,15 @@ public sealed class MultiplayerTools
             Set(settings, "asyncTime", asyncTime);
             Set(settings, "multifaction", multifaction);
             Set(settings, "desyncTraces", desyncTraces);
+            Set(settings, "debugMode", devMode);
+            if (devMode)
+                Set(settings, "devModeScope", Enum.Parse(RequiredField(settingsType, "devModeScope").FieldType, "Everyone"));
             Set(settings, "pauseOnJoin", true);
             Set(settings, "pauseOnDesync", true);
             RequiredField(api, "username").SetValue(null, username);
             var accepted = (bool)(fromReplay ? start : host).Invoke(null, new[] { settings });
             if (accepted && fromReplay) replayHost.Invoke(null, new[] { settings, (object)true });
-            return new { success = accepted, phase = accepted ? "hosting-started" : "hosting-rejected", address = "127.0.0.1", port, syncConfigs, asyncTime, multifaction, desyncTraces, fromReplay };
+            return new { success = accepted, phase = accepted ? "hosting-started" : "hosting-rejected", address = "127.0.0.1", port, syncConfigs, asyncTime, multifaction, desyncTraces, devMode, fromReplay };
         });
 
     [Tool("multiplayer/join_local", Description = "Join a local Multiplayer host through its native LiteNet connector and connecting flow. Requires the main menu. Changes only the in-memory Multiplayer username. Returns initiation; poll multiplayer/status for native player states and desyncs.")]

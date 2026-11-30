@@ -62,41 +62,48 @@ internal sealed class LifecycleCapabilityModule
             return new { success = false, message = "No game is currently loaded" };
         }
 
-        var tickManager = Find.TickManager;
-        SetTimeSpeedPaused(pause);
-        var speedPaused = tickManager.CurTimeSpeed == TimeSpeed.Paused;
-        var success = speedPaused == pause;
-        string message;
-        if (!success)
-            message = pause ? "RimWorld did not pause." : "RimWorld refused to unpause. The player cannot control the game now, for example during a gravship landing confirmation.";
-        else if (!pause && tickManager.ForcePaused)
-            message = "Game unpaused. A window, a long event or a cutscene still forces a pause until it ends.";
-        else
-            message = pause ? "Game paused" : "Game unpaused";
+        var error = RimBridgeClock.SetPaused(pause);
+        if (error != null)
+            return new { success = false, message = error, state = RimWorldState.ToolStateSnapshot() };
 
-        return new
+        return RimBridgeMultiplayer.Settle(settled =>
         {
-            success,
-            paused = tickManager.Paused,
-            timeSpeed = tickManager.CurTimeSpeed.ToString(),
-            forcePaused = tickManager.ForcePaused,
-            message
-        };
+            var clock = RimBridgeClock.Read();
+            var success = (clock.Speed == TimeSpeed.Paused) == pause;
+            string message;
+            if (!success && !settled)
+                message = RimBridgeMultiplayer.PendingMessage("the time change");
+            else if (!success)
+                message = pause ? "RimWorld did not pause." : "RimWorld refused to unpause. The player cannot control the game now, for example during a gravship landing confirmation.";
+            else if (!pause && clock.ForcePaused)
+                message = "Game unpaused. A window, a long event, a cutscene or a multiplayer session still forces a pause until it ends.";
+            else
+                message = pause ? "Game paused" : "Game unpaused";
+
+            return new
+            {
+                success,
+                pending = success || settled ? (bool?)null : true,
+                paused = clock.Paused,
+                timeSpeed = clock.Speed.ToString(),
+                forcePaused = clock.ForcePaused,
+                message
+            };
+        });
     }
 
-    // TickManager.Paused is also true while a window, a long event or a cutscene forces a pause (ForcePaused), and
-    // TogglePaused only looks at the time speed. So pause decisions read and set the time speed, never Paused.
-    // Otherwise a forced pause hides the real speed: a "pause" leaves the game running after the window closes, and
-    // an "unpause" sets the speed to Paused.
     internal static void SetTimeSpeedPaused(bool pause)
     {
-        var tickManager = Find.TickManager;
-        if (tickManager == null || (tickManager.CurTimeSpeed == TimeSpeed.Paused) == pause)
-            return;
+        RimBridgeClock.SetPaused(pause);
+    }
 
-        tickManager.TogglePaused();
-        if (pause && tickManager.CurTimeSpeed != TimeSpeed.Paused)
-            tickManager.CurTimeSpeed = TimeSpeed.Paused;
+    // Runs a clock change on the main thread. In a multiplayer session, then waits until the game ran the command,
+    // so that the next state read sees the change.
+    private static void InvokeClockChange(Action change)
+    {
+        var sentBefore = RimBridgeMultiplayer.SentSequence;
+        RimBridgeMainThread.Invoke(change, timeoutMs: 5000);
+        RimBridgeMultiplayer.WaitForOwnCommands(sentBefore);
     }
 
     // Enum.TryParse also accepts numbers that are not TimeSpeed values, such as "5".
@@ -135,19 +142,33 @@ internal sealed class LifecycleCapabilityModule
             currentUltraSpeedBoost = TryReadUltraSpeedBoost();
         }
 
-        Find.TickManager.CurTimeSpeed = parsed;
-        return new
+        var error = RimBridgeClock.SetSpeed(parsed);
+        if (error != null)
+            return new { success = false, message = error, state = RimWorldState.ToolStateSnapshot() };
+
+        return RimBridgeMultiplayer.Settle(settled =>
         {
-            success = true,
-            timeSpeed = Find.TickManager.CurTimeSpeed.ToString(),
-            ultraSpeedBoostAvailable = UltraSpeedBoostField != null,
-            requestedUltraSpeedBoost = ultraSpeedBoost,
-            previousUltraSpeedBoost,
-            currentUltraSpeedBoost = currentUltraSpeedBoost ?? TryReadUltraSpeedBoost(),
-            paused = Find.TickManager.Paused,
-            message = $"Time speed set to {Find.TickManager.CurTimeSpeed}.",
-            state = RimWorldState.ToolStateSnapshot()
-        };
+            var clock = RimBridgeClock.Read();
+            var success = clock.Speed == parsed;
+            return new
+            {
+                success,
+                pending = success || settled ? (bool?)null : true,
+                requestedTimeSpeed = parsed.ToString(),
+                timeSpeed = clock.Speed.ToString(),
+                ultraSpeedBoostAvailable = UltraSpeedBoostField != null,
+                requestedUltraSpeedBoost = ultraSpeedBoost,
+                previousUltraSpeedBoost,
+                currentUltraSpeedBoost = currentUltraSpeedBoost ?? TryReadUltraSpeedBoost(),
+                paused = clock.Paused,
+                message = success
+                    ? $"Time speed set to {clock.Speed}."
+                    : settled
+                        ? $"The time speed is {clock.Speed}, not {parsed}. Under lowest-wins voting in a multiplayer session, the slowest vote wins."
+                        : RimBridgeMultiplayer.PendingMessage("the time change"),
+                state = RimWorldState.ToolStateSnapshot()
+            };
+        });
     }
 
     public object PlayFor(int durationMs, string speed = "Normal", int pollIntervalMs = 25, bool forceRequestedSpeed = false)
@@ -206,7 +227,7 @@ internal sealed class LifecycleCapabilityModule
                 pollIntervalMs,
                 getElapsedMs: () => stopwatch?.ElapsedMilliseconds ?? 0L,
                 readState: () => RimBridgeMainThread.Invoke(CapturePlaybackState, timeoutMs: 5000),
-                startPlayback: () => RimBridgeMainThread.Invoke(() =>
+                startPlayback: () => InvokeClockChange(() =>
                 {
                     if (forceRequestedSpeed && previousNeverForceNormalSpeed == null)
                     {
@@ -217,8 +238,8 @@ internal sealed class LifecycleCapabilityModule
                         previousUltraSpeedBoost = TrySetUltraSpeedBoost(true);
                     stopwatch = Stopwatch.StartNew();
                     EnsurePlaybackRunning(parsedSpeed);
-                }, timeoutMs: 5000),
-                pausePlayback: () => RimBridgeMainThread.Invoke(() =>
+                }),
+                pausePlayback: () => InvokeClockChange(() =>
                 {
                     try
                     {
@@ -229,7 +250,7 @@ internal sealed class LifecycleCapabilityModule
                         restoredNeverForceNormalSpeed = RestoreNeverForceNormalSpeed(previousNeverForceNormalSpeed);
                         restoredUltraSpeedBoost = RestoreUltraSpeedBoost(previousUltraSpeedBoost);
                     }
-                }, timeoutMs: 5000));
+                }));
 
             restoredNeverForceNormalSpeed ??= RimBridgeMainThread.Invoke(
                 () => RestoreNeverForceNormalSpeed(previousNeverForceNormalSpeed),
@@ -239,7 +260,7 @@ internal sealed class LifecycleCapabilityModule
                 timeoutMs: 5000);
             var finalNeverForceNormalSpeed = RimBridgeMainThread.Invoke(() => DebugViewSettings.neverForceNormalSpeed, timeoutMs: 5000);
             var finalUltraSpeedBoost = RimBridgeMainThread.Invoke(TryReadUltraSpeedBoost, timeoutMs: 5000);
-            var finalTimeSpeed = RimBridgeMainThread.Invoke(() => Find.TickManager?.CurTimeSpeed.ToString(), timeoutMs: 5000);
+            var finalTimeSpeed = RimBridgeMainThread.Invoke(() => RimBridgeClock.Read() is { Available: true } clock ? clock.Speed.ToString() : null, timeoutMs: 5000);
 
             return new
             {
@@ -361,7 +382,7 @@ internal sealed class LifecycleCapabilityModule
 
             if (includeExistingLetters && initialState.MatchingLetters.Count > 0)
             {
-                RimBridgeMainThread.Invoke(PauseIfNeeded, timeoutMs: 5000);
+                InvokeClockChange(PauseIfNeeded);
                 var pausedState = RimBridgeMainThread.Invoke(
                     () => CaptureLetterWaitState(baselineLetterIds),
                     timeoutMs: 5000);
@@ -398,7 +419,7 @@ internal sealed class LifecycleCapabilityModule
             RimBridgeLetterWait.Begin();
             try
             {
-                RimBridgeMainThread.Invoke(() =>
+                InvokeClockChange(() =>
                 {
                     if (forceRequestedSpeed && previousNeverForceNormalSpeed == null)
                     {
@@ -408,7 +429,7 @@ internal sealed class LifecycleCapabilityModule
                     if (ShouldBoostPlayback(parsedSpeed, forceRequestedSpeed) && previousUltraSpeedBoost == null)
                         previousUltraSpeedBoost = TrySetUltraSpeedBoost(true);
                     EnsurePlaybackRunning(parsedSpeed);
-                }, timeoutMs: 5000);
+                });
 
                 startState = RimBridgeMainThread.Invoke(
                     () => CaptureLetterWaitState(baselineLetterIds),
@@ -450,7 +471,7 @@ internal sealed class LifecycleCapabilityModule
                 RimBridgeLetterWait.End();
                 try
                 {
-                    RimBridgeMainThread.Invoke(PauseIfNeeded, timeoutMs: 5000);
+                    InvokeClockChange(PauseIfNeeded);
                 }
                 finally
                 {
@@ -514,7 +535,7 @@ internal sealed class LifecycleCapabilityModule
 
             try
             {
-                RimBridgeMainThread.Invoke(PauseIfNeeded, timeoutMs: 5000);
+                InvokeClockChange(PauseIfNeeded);
             }
             catch
             {
@@ -746,6 +767,10 @@ internal sealed class LifecycleCapabilityModule
             };
         }
 
+        // A multiplayer session ends through the mod's own cleanup, which disconnects and closes its windows.
+        if (RimBridgeMultiplayer.InSession && RimBridgeMultiplayer.Adapter.Leave() is { } leaveError)
+            return new { success = false, message = leaveError, state };
+
         GenScene.GoToMainMenu();
         return new
         {
@@ -822,14 +847,6 @@ internal sealed class LifecycleCapabilityModule
             };
         }
 
-        // As the game's own debug spawner does, a thing made from stuff gets a material and a building gets the
-        // player's faction. Without a material, MakeThing logs an error. Without a faction, colonists do not use the building.
-        var thing = ThingMaker.MakeThing(thingDef, thingDef.MadeFromStuff ? GenStuff.DefaultStuffFor(thingDef) : null);
-        if (thing.def.stackLimit > 1)
-            thing.stackCount = Mathf.Clamp(stackCount, 1, thing.def.stackLimit);
-        if (thing.def.CanHaveFaction)
-            thing.SetFaction(thing.def.building?.isInsectCocoon == true ? Faction.OfInsects : Faction.OfPlayerSilentFail);
-
         // GenSpawn.Spawn logs an error and returns null when a multi-cell thing does not fit in the map.
         var occupied = GenAdj.OccupiedRect(cell, Rot4.North, thingDef.Size);
         if (!occupied.InBounds(map))
@@ -841,27 +858,31 @@ internal sealed class LifecycleCapabilityModule
             };
         }
 
-        var spawned = GenSpawn.Spawn(thing, cell, map, WipeMode.Vanish);
-        if (spawned == null)
-            return new { success = false, message = $"RimWorld did not spawn '{thingDef.defName}' at ({x}, {z})." };
-
-        return new
+        var requestId = RimBridgeSyncedActions.NewRequestId();
+        RimBridgeSyncedActions.SpawnThing(map, thingDef, cell, stackCount, requestId);
+        return RimBridgeMultiplayer.Settle(settled =>
         {
-            success = true,
-            thingId = RimWorldState.GetThingId(spawned),
-            defName = spawned.def.defName,
-            label = spawned.LabelCap,
-            stuff = spawned.Stuff?.defName,
-            factionIsPlayer = spawned.Faction?.IsPlayer ?? false,
-            stackCount = spawned.stackCount,
-            cell = new { x = cell.x, z = cell.z }
-        };
+            if (!RimBridgeSyncedActions.TryTakeResult(requestId, out var result))
+                return new { success = false, pending = settled ? (bool?)null : true, message = settled ? $"RimWorld did not spawn '{thingDef.defName}' at ({x}, {z})." : RimBridgeMultiplayer.PendingMessage("the spawn") };
+            if (result is not Thing spawned)
+                return new { success = false, pending = (bool?)null, message = $"RimWorld did not spawn '{thingDef.defName}' at ({x}, {z})." };
+
+            return (object)new
+            {
+                success = true,
+                thingId = RimWorldState.GetThingId(spawned),
+                defName = spawned.def.defName,
+                label = spawned.LabelCap,
+                stuff = spawned.Stuff?.defName,
+                factionIsPlayer = spawned.Faction?.IsPlayer ?? false,
+                stackCount = spawned.stackCount,
+                cell = new { x = cell.x, z = cell.z }
+            };
+        });
     }
 
-    // ThingMaker.MakeThing makes an ungenerated Pawn for a race ThingDef, and spawning it throws. Generate the pawn the
-    // way RimWorld's "Spawn pawn" debug action does: the kind's default faction, then the debug spawner's lord setup.
-    private static readonly MethodInfo DebugPostPawnSpawn = AccessTools.Method("Verse.DebugToolsSpawning:PostPawnSpawn", [typeof(Pawn)]);
-
+    // ThingMaker.MakeThing makes an ungenerated Pawn for a race ThingDef, and spawning it throws. Generate the pawn
+    // as RimWorld's "Spawn pawn" debug action does, in RimBridgeSyncedActions.SpawnPawn.
     private static object SpawnPawn(string name, ThingDef race, PawnKindDef kind, IntVec3 cell, Map map)
     {
         if (race != null && kind?.race != race)
@@ -886,21 +907,26 @@ internal sealed class LifecycleCapabilityModule
             kind = DefDatabase<PawnKindDef>.GetNamed(kinds[0]);
         }
 
-        var pawn = PawnGenerator.GeneratePawn(kind, FactionUtility.DefaultFactionFrom(kind.defaultFactionDef), map.Tile);
-        GenSpawn.Spawn(pawn, cell, map);
-        DebugPostPawnSpawn?.Invoke(null, [pawn]);
-        return new
+        var requestId = RimBridgeSyncedActions.NewRequestId();
+        RimBridgeSyncedActions.SpawnPawn(map, kind, cell, requestId);
+        return RimBridgeMultiplayer.Settle(settled =>
         {
-            success = true,
-            thingId = RimWorldState.GetThingId(pawn),
-            defName = pawn.def.defName,
-            pawnKindDef = kind.defName,
-            label = pawn.LabelCap,
-            faction = pawn.Faction?.Name,
-            factionIsPlayer = pawn.Faction?.IsPlayer ?? false,
-            stackCount = 1,
-            cell = new { x = cell.x, z = cell.z }
-        };
+            if (!RimBridgeSyncedActions.TryTakeResult(requestId, out var result) || result is not Pawn pawn)
+                return new { success = false, pending = settled ? (bool?)null : true, message = settled ? $"RimWorld did not spawn a '{kind.defName}' pawn." : RimBridgeMultiplayer.PendingMessage("the spawn") };
+
+            return (object)new
+            {
+                success = true,
+                thingId = RimWorldState.GetThingId(pawn),
+                defName = pawn.def.defName,
+                pawnKindDef = kind.defName,
+                label = pawn.LabelCap,
+                faction = pawn.Faction?.Name,
+                factionIsPlayer = pawn.Faction?.IsPlayer ?? false,
+                stackCount = 1,
+                cell = new { x = cell.x, z = cell.z }
+            };
+        });
     }
 
     private static List<string> SuggestThingDefNames(string query)
@@ -930,6 +956,22 @@ internal sealed class LifecycleCapabilityModule
             return new { success = false, message = "RimWorld is temporarily blocking saves because a UI/window state or cutscene prevents saving." };
 
         var safeName = RimWorldState.SanitizeName(saveName, "rimbridge_save");
+        // A multiplayer session saves through the mod's own save, which also keeps the session data.
+        if (RimBridgeMultiplayer.InSession)
+        {
+            var (savedPath, saveError) = RimBridgeMultiplayer.Adapter.Save(safeName);
+            var saved = savedPath == null ? null : new FileInfo(savedPath);
+            return new
+            {
+                success = saveError == null,
+                message = saveError,
+                saveName = safeName,
+                path = savedPath,
+                exists = saved?.Exists ?? false,
+                sizeBytes = saved?.Exists == true ? saved.Length : 0
+            };
+        }
+
         GameDataSaveLoader.SaveGame(safeName);
         var path = GenFilePaths.FilePathForSavedGame(safeName);
         var info = new FileInfo(path);
@@ -1179,8 +1221,8 @@ internal sealed class LifecycleCapabilityModule
         return new LetterWaitState
         {
             Available = hasPlayableGame && !hasLongEvent,
-            Paused = hasPlayableGame && Find.TickManager.Paused,
-            TickCount = hasPlayableGame ? Find.TickManager.TicksGame : 0,
+            Paused = hasPlayableGame && RimBridgeClock.Read().Paused,
+            TickCount = hasPlayableGame ? RimBridgeClock.Read().Ticks : 0,
             SessionToken = Current.Game,
             Snapshot = RimWorldState.ToolStateSnapshot(),
             Message = hasPlayableGame
@@ -1413,8 +1455,8 @@ internal sealed class LifecycleCapabilityModule
         return new TimedPlaybackState
         {
             Available = hasPlayableGame && !hasLongEvent,
-            Paused = hasPlayableGame && Find.TickManager.Paused,
-            TickCount = hasPlayableGame ? Find.TickManager.TicksGame : 0,
+            Paused = hasPlayableGame && RimBridgeClock.Read().Paused,
+            TickCount = hasPlayableGame ? RimBridgeClock.Read().Ticks : 0,
             SessionToken = Current.Game,
             Snapshot = RimWorldState.ToolStateSnapshot(),
             Message = hasPlayableGame
@@ -1431,7 +1473,9 @@ internal sealed class LifecycleCapabilityModule
             throw new InvalidOperationException("RimWorld is busy with a long event.");
 
         // Setting the speed is enough. A forced pause is not a paused speed, and toggling would pause the game.
-        Find.TickManager.CurTimeSpeed = speed;
+        var error = RimBridgeClock.SetSpeed(speed);
+        if (error != null)
+            throw new InvalidOperationException(error);
     }
 
     private static void PauseIfNeeded()
