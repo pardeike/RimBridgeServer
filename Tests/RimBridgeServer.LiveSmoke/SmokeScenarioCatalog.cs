@@ -55,6 +55,7 @@ internal static partial class SmokeScenarioCatalog
     public const string SpawnPawnScenarioName = "spawn-pawn";
     public const string ListPawnsScenarioName = "list-pawns";
     public const string ListBuildingsScenarioName = "list-buildings";
+    public const string DoorStateScenarioName = "door-state";
     public const string MapSummaryScenarioName = "map-summary";
     public const string UiLayoutListingScenarioName = "ui-layout-listing";
     public const string DlcPawnStatesScenarioName = "dlc-pawn-states";
@@ -300,6 +301,12 @@ internal static partial class SmokeScenarioCatalog
                 Name = ListBuildingsScenarioName,
                 Description = "Place a wall blueprint with god mode off and a finished wall with god mode on, then check that rimworld/list_buildings lists the wall and not the blueprint, that the defName, category and playerOnly filters hold, and that an offset past the end returns an empty page.",
                 RunAsync = RunListBuildingsAsync
+            },
+            [DoorStateScenarioName] = new SmokeScenarioDefinition
+            {
+                Name = DoorStateScenarioName,
+                Description = "Spawn a door, a wall and a wild Muffalo near a colonist with rimworld/spawn_thing. Check that rimworld/list_buildings shows the door shut, that the wall row has no door and no forbidden field, and that door.pawnCanOpen is true for the colonist by id and by name and false for the Muffalo. Check that an unknown pawn fails without opening attention. Turn on Hold open and Forbid with the door gizmos and read them back, then allow the door again. Walk the drafted colonist into the door and away, and check that the held door stays open with free passage. Then destroy the spawned things.",
+                RunAsync = RunDoorStateAsync
             },
             [MapSummaryScenarioName] = new SmokeScenarioDefinition
             {
@@ -6565,6 +6572,259 @@ internal static partial class SmokeScenarioCatalog
     private static bool IsBuildingAt(JsonNode? row, int x, int z)
     {
         return JsonNodeHelpers.ReadInt32(row, "position", "x") == x && JsonNodeHelpers.ReadInt32(row, "position", "z") == z;
+    }
+
+    private static async Task RunDoorStateAsync(SmokeScenarioContext context, CancellationToken cancellationToken)
+    {
+        await context.EnsurePlayableGameAsync(cancellationToken);
+        await context.WaitForLongEventIdleAsync("door_state.wait_for_long_event_idle", cancellationToken);
+
+        var state = await context.CallGameToolAsync("door_state.state", "rimworld/list_pawns", new { role = "colonist" }, cancellationToken);
+        context.EnsureSucceeded(state, "Reading the pause state");
+        var wasPaused = JsonNodeHelpers.ReadBoolean(state.StructuredContent, "state", "paused") == true;
+        var colonists = await context.CallGameToolAsync("door_state.list_colonists", "rimworld/list_colonists", new { currentMapOnly = true }, cancellationToken);
+        context.EnsureSucceeded(colonists, "Listing current-map colonists");
+        var colonistNodes = JsonNodeHelpers.ReadArray(colonists.StructuredContent, "colonists");
+        // The game does not draft a downed colonist.
+        var colonist = colonistNodes.FirstOrDefault(candidate => JsonNodeHelpers.ReadBoolean(candidate, "downed") != true)
+            ?? throw new InvalidOperationException("The door scenario needs a current-map colonist who is not downed.");
+        var colonistId = ReadRequiredString(colonist, "pawnId");
+        var colonistName = ReadRequiredString(colonist, "name");
+        var home = (X: JsonNodeHelpers.ReadInt32(colonist, "position", "x") ?? throw new InvalidOperationException("The colonist has no x position."),
+            Z: JsonNodeHelpers.ReadInt32(colonist, "position", "z") ?? throw new InvalidOperationException("The colonist has no z position."));
+
+        var stepIndex = 0;
+        string Step(string name) => $"door_state.{name}_{++stepIndex}";
+        var spawned = new List<string>();
+        string? doorId = null;
+        (int X, int Z) doorCell = default;
+        var drafted = false;
+
+        async Task<bool> AnyPawnAtAsync((int X, int Z) cell)
+        {
+            int? offset = 0;
+            while (offset.HasValue)
+            {
+                var reply = await context.CallGameToolAsync(Step("pawn_cells"), "rimworld/list_pawns", new { offset = offset.Value }, cancellationToken);
+                context.EnsureSucceeded(reply, $"Listing current-map pawns from offset {offset.Value}");
+                if (JsonNodeHelpers.ReadArray(reply.StructuredContent, "pawns").Any(row => JsonNodeHelpers.ReadInt32(row, "position", "x") == cell.X && JsonNodeHelpers.ReadInt32(row, "position", "z") == cell.Z))
+                    return true;
+                offset = JsonNodeHelpers.ReadInt32(reply.StructuredContent, "page", "nextOffset");
+            }
+
+            return false;
+        }
+
+        async Task<(int X, int Z)> ColonistCellAsync()
+        {
+            var reply = await context.CallGameToolAsync(Step("colonist_cell"), "rimworld/list_colonists", new { currentMapOnly = true }, cancellationToken);
+            context.EnsureSucceeded(reply, "Reading the colonist position");
+            var row = JsonNodeHelpers.ReadArray(reply.StructuredContent, "colonists").FirstOrDefault(candidate => JsonNodeHelpers.ReadString(candidate, "pawnId") == colonistId)
+                ?? throw new InvalidOperationException($"list_colonists must still list colonist '{colonistId}'.");
+            return (JsonNodeHelpers.ReadInt32(row, "position", "x") ?? int.MinValue, JsonNodeHelpers.ReadInt32(row, "position", "z") ?? int.MinValue);
+        }
+
+        try
+        {
+            var pause = await context.CallGameToolAsync("door_state.pause", "rimworld/pause_game", new { pause = true }, cancellationToken);
+            context.EnsureSucceeded(pause, "Pausing the game");
+
+            // The spawned things must not share a cell with a pawn or with each other.
+            var taken = colonistNodes
+                .Select(node => CellKey(JsonNodeHelpers.ReadInt32(node, "position", "x") ?? int.MinValue, JsonNodeHelpers.ReadInt32(node, "position", "z") ?? int.MinValue))
+                .ToHashSet(StringComparer.Ordinal);
+            async Task<(int X, int Z)> FreeCellAsync(string name)
+            {
+                for (var attempt = 0; attempt < 20; attempt++)
+                {
+                    var found = await context.CallGameToolAsync(Step(name), "rimworld/find_random_cell_near", new
+                    {
+                        x = home.X,
+                        z = home.Z,
+                        startingSearchRadius = 3,
+                        maxSearchRadius = 12,
+                        requireStandable = true,
+                        requireNotFogged = true,
+                        requireNoImpassableThings = true,
+                        reachablePawnId = colonistId
+                    }, cancellationToken);
+                    context.EnsureSucceeded(found, $"Finding a standable cell for the {name}");
+                    var cell = (X: JsonNodeHelpers.ReadInt32(found.StructuredContent, "cell", "x") ?? throw new InvalidOperationException("The cell search returned no x."),
+                        Z: JsonNodeHelpers.ReadInt32(found.StructuredContent, "cell", "z") ?? throw new InvalidOperationException("The cell search returned no z."));
+                    // An item, a pawn or a corpse in the cell holds a new door open, so the cell may hold only plants and filth.
+                    var clear = JsonNodeHelpers.ReadArray(found.StructuredContent, "cellInfo", "things")
+                        .All(thing => JsonNodeHelpers.ReadString(thing, "className") is "RimWorld.Plant" or "RimWorld.Filth");
+                    if (clear && taken.Add(CellKey(cell.X, cell.Z)))
+                        return cell;
+                }
+
+                throw new InvalidOperationException($"Could not find a free standable cell for the {name}.");
+            }
+
+            async Task<string> SpawnAsync(string defName, (int X, int Z) cell)
+            {
+                var spawn = await context.CallGameToolAsync(Step($"spawn_{defName}"), "rimworld/spawn_thing", new { defName, x = cell.X, z = cell.Z }, cancellationToken);
+                context.EnsureSucceeded(spawn, $"Spawning '{defName}' with rimworld/spawn_thing");
+                await AssertNoOpenAttentionAsync(context, Step($"attention_{defName}"), $"Spawning '{defName}'", cancellationToken);
+                var thingId = ReadRequiredString(spawn.StructuredContent, "thingId");
+                spawned.Add(thingId);
+                return thingId;
+            }
+
+            doorCell = await FreeCellAsync("door_cell");
+            var wallCell = await FreeCellAsync("wall_cell");
+            var muffaloCell = await FreeCellAsync("muffalo_cell");
+            doorId = await SpawnAsync("Door", doorCell);
+            await SpawnAsync("Wall", wallCell);
+            // A Muffalo is a roaming animal. Of the vanilla doors, only an animal flap opens for a roaming animal.
+            var muffaloId = await SpawnAsync("Muffalo", muffaloCell);
+
+            async Task<JsonNode> RowAsync(string name, string defName, (int X, int Z) cell, string? pawnId = null, string? pawnName = null)
+            {
+                int? offset = 0;
+                while (offset.HasValue)
+                {
+                    // The harness sends a null argument as JSON null, so the request names only the pawn parameter in use.
+                    var arguments = new Dictionary<string, object> { ["defName"] = defName, ["offset"] = offset.Value };
+                    if (pawnId != null)
+                        arguments["pawnId"] = pawnId;
+                    if (pawnName != null)
+                        arguments["pawnName"] = pawnName;
+                    var reply = await context.CallGameToolAsync(Step(name), "rimworld/list_buildings", arguments, cancellationToken);
+                    context.EnsureSucceeded(reply, $"Listing {defName} buildings for {name}");
+                    var row = JsonNodeHelpers.ReadArray(reply.StructuredContent, "buildings").FirstOrDefault(candidate => IsBuildingAt(candidate, cell.X, cell.Z));
+                    if (row != null)
+                        return row;
+                    offset = JsonNodeHelpers.ReadInt32(reply.StructuredContent, "page", "nextOffset");
+                }
+
+                throw new InvalidOperationException($"list_buildings must list the {defName} at ({cell.X}, {cell.Z}) for {name}.");
+            }
+
+            static void ExpectDoor(JsonNode row, bool open, bool holdOpen, bool freePassage, bool forbidden, bool? pawnCanOpen, string when)
+            {
+                if (JsonNodeHelpers.ReadBoolean(row, "door", "open") != open
+                    || JsonNodeHelpers.ReadBoolean(row, "door", "holdOpen") != holdOpen
+                    || JsonNodeHelpers.ReadBoolean(row, "door", "freePassage") != freePassage
+                    || JsonNodeHelpers.ReadBoolean(row, "forbidden") != forbidden
+                    || JsonNodeHelpers.ReadBoolean(row, "door", "pawnCanOpen") != pawnCanOpen
+                    || (pawnCanOpen == null && JsonNodeHelpers.GetPath(row, "door", "pawnCanOpen") != null))
+                    throw new InvalidOperationException($"{when}, the door must have open {open}, holdOpen {holdOpen}, freePassage {freePassage}, forbidden {forbidden} and pawnCanOpen {pawnCanOpen?.ToString() ?? "omitted"}: {row.ToJsonString()}");
+            }
+
+            ExpectDoor(await RowAsync("door_spawned", "Door", doorCell), false, false, false, false, null, "After the spawn");
+            var wallRow = await RowAsync("wall_row", "Wall", wallCell);
+            if (JsonNodeHelpers.GetPath(wallRow, "door") != null || JsonNodeHelpers.GetPath(wallRow, "forbidden") != null)
+                throw new InvalidOperationException($"A wall is not a door and cannot be forbidden, so its row must not have door or forbidden: {wallRow.ToJsonString()}");
+
+            ExpectDoor(await RowAsync("door_colonist_id", "Door", doorCell, pawnId: colonistId), false, false, false, false, true, "For the colonist by id");
+            ExpectDoor(await RowAsync("door_colonist_name", "Door", doorCell, pawnName: colonistName), false, false, false, false, true, "For the colonist by name");
+            ExpectDoor(await RowAsync("door_muffalo", "Door", doorCell, pawnId: muffaloId), false, false, false, false, false, "For the Muffalo");
+            // No tick has run since the spawn, so the Muffalo is still alone in its cell. T: Destroy clears the whole cell.
+            var destroyMuffalo = await context.CallGameToolAsync(Step("destroy_muffalo"), "rimworld/execute_debug_action", new { path = "Actions\\T: Destroy", thingId = muffaloId }, cancellationToken);
+            context.EnsureSucceeded(destroyMuffalo, "Destroying the Muffalo");
+            spawned.Remove(muffaloId);
+
+            // An unknown pawn must not look like a pawn that cannot open the door.
+            var unknown = await context.CallGameToolAsync(Step("unknown_pawn"), "rimworld/list_buildings", new { defName = "Door", pawnId = "NoSuchPawn" }, cancellationToken);
+            await AssertNoOpenAttentionAsync(context, Step("attention_unknown_pawn"), "Listing doors for an unknown pawn", cancellationToken);
+            if (JsonNodeHelpers.ReadBoolean(unknown.StructuredContent, "success") != false || string.IsNullOrEmpty(JsonNodeHelpers.ReadString(unknown.StructuredContent, "message")))
+                throw new InvalidOperationException($"list_buildings must fail with a message for an unknown pawn: {unknown.StructuredContent?.ToJsonString()}");
+
+            async Task JumpCameraAsync((int X, int Z) cell)
+            {
+                var jump = await context.CallGameToolAsync(Step("jump_camera"), "rimworld/jump_camera_to_cell", new { x = cell.X, z = cell.Z }, cancellationToken);
+                context.EnsureSucceeded(jump, $"Centering the camera on ({cell.X}, {cell.Z})");
+            }
+
+            async Task ToggleDoorAsync(string label)
+            {
+                await JumpCameraAsync(doorCell);
+                // A click on a selected thing selects the next object in the cell, such as a zone. So the click starts from no selection.
+                var clearSelection = await context.CallGameToolAsync(Step("clear_selection"), "rimworld/clear_selection", new { }, cancellationToken);
+                context.EnsureSucceeded(clearSelection, "Clearing the selection before the door click");
+                var click = await context.CallGameToolAsync(Step("select_door"), "rimworld/click_cell", new { x = doorCell.X, z = doorCell.Z }, cancellationToken);
+                context.EnsureSucceeded(click, "Selecting the door");
+                var selected = JsonNodeHelpers.ReadArray(click.StructuredContent, "selectionAfter", "selectedObjects").Select(item => JsonNodeHelpers.ReadString(item, "id")).ToList();
+                if (selected.Contains(doorId) == false)
+                    throw new InvalidOperationException($"Clicking the door cell must select door '{doorId}'. Selected: [{string.Join(", ", selected)}].");
+                var gizmos = await context.CallGameToolAsync(Step("door_gizmos"), "rimworld/list_selected_gizmos", new { }, cancellationToken);
+                context.EnsureSucceeded(gizmos, "Listing the door gizmos");
+                var gizmo = JsonNodeHelpers.ReadArray(gizmos.StructuredContent, "gizmos")
+                    .FirstOrDefault(candidate => JsonNodeHelpers.ReadString(candidate, "gizmoType") == "Verse.Command_Toggle" && JsonNodeHelpers.ReadString(candidate, "label") == label)
+                    ?? throw new InvalidOperationException($"The selected door must have a {label} toggle: {gizmos.StructuredContent?.ToJsonString()}");
+                var execute = await context.CallGameToolAsync(Step("execute_toggle"), "rimworld/execute_gizmo", new { gizmoId = ReadRequiredString(gizmo, "id") }, cancellationToken);
+                context.EnsureSucceeded(execute, $"Clicking the {label} toggle of the door");
+            }
+
+            // Hold open keeps an open door open. It does not open a shut door.
+            await ToggleDoorAsync("Hold open");
+            ExpectDoor(await RowAsync("door_hold_open", "Door", doorCell), false, true, false, false, null, "After Hold open");
+
+            // The game's door check does not read the forbidden state, so pawnCanOpen stays true.
+            await ToggleDoorAsync("Allow");
+            ExpectDoor(await RowAsync("door_forbidden", "Door", doorCell, pawnId: colonistId), false, true, false, true, true, "After Forbid");
+            await ToggleDoorAsync("Allow");
+            ExpectDoor(await RowAsync("door_allowed", "Door", doorCell), false, true, false, false, null, "After Allow");
+
+            var clear = await context.CallGameToolAsync(Step("clear_selection"), "rimworld/clear_selection", new { }, cancellationToken);
+            context.EnsureSucceeded(clear, "Clearing the door selection");
+            var draft = await context.CallGameToolAsync(Step("draft"), "rimworld/set_draft", new { pawnId = colonistId, drafted = true }, cancellationToken);
+            context.EnsureSucceeded(draft, "Drafting the colonist");
+            drafted = true;
+            var select = await context.CallGameToolAsync(Step("select_colonist"), "rimworld/select_pawn", new { pawnId = colonistId }, cancellationToken);
+            context.EnsureSucceeded(select, "Selecting the drafted colonist");
+
+            async Task WalkAsync(string name, (int X, int Z) target, Func<Task<bool>> arrived)
+            {
+                await JumpCameraAsync(target);
+                var order = await context.CallGameToolAsync(Step($"order_{name}"), "rimworld/right_click_cell", new { x = target.X, z = target.Z }, cancellationToken);
+                context.EnsureSucceeded(order, $"Ordering the colonist to {name}");
+                // With an item in the target cell, the right-click opens a menu that also offers to use the item.
+                if (JsonNodeHelpers.ReadString(order.StructuredContent, "actionKind") == "menu_opened")
+                {
+                    var goHere = await context.CallGameToolAsync(Step($"go_here_{name}"), "rimworld/execute_context_menu_option", new { label = "Go here" }, cancellationToken);
+                    context.EnsureSucceeded(goHere, $"Choosing Go here in the menu of the right-click on {name}");
+                }
+                for (var attempt = 0; attempt < 40; attempt++)
+                {
+                    if (await arrived())
+                        return;
+                    var step = await context.CallGameToolAsync(Step($"step_{name}"), "rimworld/step_game_ticks", new { ticks = 60 }, cancellationToken);
+                    context.EnsureSucceeded(step, $"Stepping the game while the colonist goes to {name}");
+                }
+
+                throw new InvalidOperationException($"The colonist did not reach {name} within 2400 ticks.");
+            }
+
+            await WalkAsync("door", doorCell, async () => await ColonistCellAsync() == doorCell);
+            ExpectDoor(await RowAsync("door_colonist_inside", "Door", doorCell), true, true, true, false, null, "With the colonist in the door");
+            await WalkAsync("start", home, async () => await ColonistCellAsync() != doorCell);
+            // A door that is not held closes 110 ticks after the last pawn. Wait longer, so that only Hold open keeps it open.
+            var wait = await context.CallGameToolAsync(Step("step_after_leave"), "rimworld/step_game_ticks", new { ticks = 300 }, cancellationToken);
+            context.EnsureSucceeded(wait, "Stepping the game after the colonist left the door");
+            ExpectDoor(await RowAsync("door_colonist_gone", "Door", doorCell), true, true, true, false, null, "After the colonist left the held door");
+        }
+        finally
+        {
+            try
+            {
+                if (drafted)
+                    await context.CallGameToolAsync(Step("undraft"), "rimworld/set_draft", new { pawnId = colonistId, drafted = false }, cancellationToken);
+                await context.CallGameToolAsync(Step("clear_selection"), "rimworld/clear_selection", new { }, cancellationToken);
+                // T: Destroy destroys every thing on the target cell. A pawn in the door would die with it.
+                var keepDoor = doorId != null && await AnyPawnAtAsync(doorCell);
+                if (keepDoor)
+                    context.Note($"A pawn is in the door at ({doorCell.X}, {doorCell.Z}), so the door stays on the map.");
+                foreach (var thingId in spawned.Where(thingId => keepDoor == false || thingId != doorId))
+                    await context.CallGameToolAsync(Step("destroy"), "rimworld/execute_debug_action", new { path = "Actions\\T: Destroy", thingId }, cancellationToken);
+                await context.CallGameToolAsync(Step("restore_pause"), "rimworld/pause_game", new { pause = wasPaused }, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                context.Note($"The cleanup failed: {exception.Message}");
+            }
+        }
     }
 
     private static async Task RunMapSummaryAsync(SmokeScenarioContext context, CancellationToken cancellationToken)

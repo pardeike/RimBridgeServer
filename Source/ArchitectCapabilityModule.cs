@@ -92,9 +92,9 @@ internal sealed class ArchitectCapabilityModule
         return RimWorldPowerNets.ListPowerNetsResponse(thingId, includeTransmitters);
     }
 
-    public object ListBuildings(string defName = null, string category = null, bool playerOnly = false, int offset = 0)
+    public object ListBuildings(string defName = null, string category = null, bool playerOnly = false, int offset = 0, string pawnName = null, string pawnId = null)
     {
-        return RimWorldBuildings.ListBuildingsResponse(defName, category, playerOnly, offset);
+        return RimWorldBuildings.ListBuildingsResponse(defName, category, playerOnly, offset, pawnName, pawnId);
     }
 
     public object GetCellsInfo(int x, int z, int width = 1, int height = 1, int offset = 0)

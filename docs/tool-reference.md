@@ -582,16 +582,18 @@ Parameters:
 
 ### `rimworld/list_buildings`
 
-List the current map's buildings with position, covered cells, rotation, faction, hit points and power state, filtered by def, architect category or player ownership
+List the current map's buildings with position, covered cells, rotation, faction, hit points, power state, forbidden state and door state, filtered by def, architect category or player ownership
 
 Returns:
-- The buildings, paged. Frames of buildings under construction are included. Blueprints, natural rock and plants are not. The def name of a frame starts with Frame_, and frameBuildDefName is the def that the frame builds. A frame has no architect category, so a category filter does not list it. An unknown defName or category fails. position is the cell where the game places the building. It lies inside occupiedRect but is not always its center. occupiedRect is the rectangle of cells that the building covers after rotation. Its x and z are the south-west cell, as for rimworld/get_cells_info. rotation is north, east, south or west and is omitted when the def does not rotate. hitPoints and maxHitPoints are omitted when the def has no hit points. powerOn is omitted when the building has no power trader. Use rimworld/list_power_nets for watts and stored energy. page.total is the number of buildings after the filters. The reply includes page.nextOffset when more buildings remain.
+- The buildings, paged. Frames of buildings under construction are included. Blueprints, natural rock and plants are not. The def name of a frame starts with Frame_, and frameBuildDefName is the def that the frame builds. A frame has no architect category, so a category filter does not list it. An unknown defName or category fails. position is the cell where the game places the building. It lies inside occupiedRect but is not always its center. occupiedRect is the rectangle of cells that the building covers after rotation. Its x and z are the south-west cell, as for rimworld/get_cells_info. rotation is north, east, south or west and is omitted when the def does not rotate. hitPoints and maxHitPoints are omitted when the def has no hit points. powerOn is omitted when the building has no power trader. Use rimworld/list_power_nets for watts and stored energy. forbidden is omitted when the building cannot be forbidden. door is omitted when the building is not a door. The frame of a door under construction is not a door. door.open is true while the door is open. door.holdOpen is true when the Hold open toggle is on. The toggle does not open a shut door. door.freePassage is true when the door is open and will not close soon. Then a pawn that cannot open the door can also go through. door.pawnCanOpen is the result of the game's door check for the pawn that pawnName or pawnId gives. It is true when that pawn can open the door while it is shut. It does not include the forbidden state. door.pawnCanOpen is omitted when you do not give a pawn. An unknown pawn fails. page.total is the number of buildings after the filters. The reply includes page.nextOffset when more buildings remain.
 
 Parameters:
 - `defName` (`string`, `optional`, default `null`): Optional def name such as Wall or Battery. The filter ignores case
 - `category` (`string`, `optional`, default `null`): Optional architect category. Give the architect-category id from rimworld/list_architect_categories or the DesignationCategoryDef name, for example Structure
 - `playerOnly` (`bool`, `optional`, default `false`): True to list only the player's buildings
 - `offset` (`int`, `optional`, default `0`): Zero-based building offset for paging. The reply includes page.nextOffset when more buildings remain
+- `pawnName` (`string`, `optional`, default `null`): Optional current-map pawn name. When you give a pawn, each door row includes door.pawnCanOpen for that pawn
+- `pawnId` (`string`, `optional`, default `null`): Optional stable current-map pawn id from rimworld/list_pawns. When you give a pawn, each door row includes door.pawnCanOpen for that pawn
 
 ### `rimworld/get_cells_info`
 

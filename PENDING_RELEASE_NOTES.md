@@ -1,0 +1,1 @@
+- Report door state and forbidden state in `rimworld/list_buildings`. A door row has `door` with `open`, `holdOpen` and `freePassage`. The new `pawnName` and `pawnId` parameters add `door.pawnCanOpen`, which tells if that pawn can open the shut door. A building that can be forbidden has `forbidden`.
