@@ -563,7 +563,7 @@ Parameters: none.
 Inspect one map cell, including terrain layers, things, blueprints, frames, designations, zones, and areas
 
 Returns:
-- terrainDefName is the top terrain. underTerrainDefName is the terrain under a floor. foundationDefName is a foundation such as a bridge or the Odyssey substructure. polluted is reported with Biotech. vacuum is reported with Odyssey when the cell is in vacuum, from 0 to 1.
+- terrainDefName is the top terrain. underTerrainDefName is the terrain under a floor. foundationDefName is a foundation such as a bridge or the Odyssey substructure. polluted is reported with Biotech. vacuum is reported with Odyssey when the cell is in vacuum, from 0 to 1. Thing rows include forbidden if the thing can be forbidden. Door rows also include open, holdOpen and freePassage in door.
 
 Parameters:
 - `x` (`int`, `required`): Target cell x coordinate
@@ -600,7 +600,7 @@ Parameters:
 Inspect every map cell in a rectangle up to 1024 cells, including terrain layers, things, blueprints, frames, designations, zones, and areas
 
 Returns:
-- terrain is the top terrain. underTerrain is the terrain under a floor. foundation is a foundation such as a bridge or the Odyssey substructure. polluted is true for a polluted cell with Biotech. vacuum is the vacuum of the cell with Odyssey, from 0 to 1. A null field does not apply to the cell.
+- terrain is the top terrain. underTerrain is the terrain under a floor. foundation is a foundation such as a bridge or the Odyssey substructure. polluted is true for a polluted cell with Biotech. vacuum is the vacuum of the cell with Odyssey, from 0 to 1. A null field does not apply to the cell. Thing rows include forbidden if the thing can be forbidden. Door rows also include open, holdOpen and freePassage in door.
 
 Parameters:
 - `x` (`int`, `required`): South-west cell x coordinate. This is the cell with the lowest x and the lowest z in the rectangle

@@ -596,7 +596,7 @@ public class RimBridgeTools
 
     [ReadmeTool("Architect And Map State", "Inspect one map cell, including things, blueprints, frames, designations, zones, and areas")]
     [Tool("rimworld/get_cell_info", Description = "Inspect one map cell, including terrain layers, things, blueprints, frames, designations, zones, and areas",
-        ResultDescription = "terrainDefName is the top terrain. underTerrainDefName is the terrain under a floor. foundationDefName is a foundation such as a bridge or the Odyssey substructure. polluted is reported with Biotech. vacuum is reported with Odyssey when the cell is in vacuum, from 0 to 1.")]
+        ResultDescription = "terrainDefName is the top terrain. underTerrainDefName is the terrain under a floor. foundationDefName is a foundation such as a bridge or the Odyssey substructure. polluted is reported with Biotech. vacuum is reported with Odyssey when the cell is in vacuum, from 0 to 1. Thing rows include forbidden if the thing can be forbidden. Door rows also include open, holdOpen and freePassage in door.")]
     public object GetCellInfo(
         [ToolParameter(Description = "Target cell x coordinate")] int x,
         [ToolParameter(Description = "Target cell z coordinate")] int z)
@@ -630,7 +630,7 @@ public class RimBridgeTools
 
     [ReadmeTool("Architect And Map State", "Inspect every map cell in a rectangle up to 1024 cells, including things, blueprints, frames, designations, zones, and areas")]
     [Tool("rimworld/get_cells_info", Description = "Inspect every map cell in a rectangle up to 1024 cells, including terrain layers, things, blueprints, frames, designations, zones, and areas",
-        ResultDescription = "terrain is the top terrain. underTerrain is the terrain under a floor. foundation is a foundation such as a bridge or the Odyssey substructure. polluted is true for a polluted cell with Biotech. vacuum is the vacuum of the cell with Odyssey, from 0 to 1. A null field does not apply to the cell.")]
+        ResultDescription = "terrain is the top terrain. underTerrain is the terrain under a floor. foundation is a foundation such as a bridge or the Odyssey substructure. polluted is true for a polluted cell with Biotech. vacuum is the vacuum of the cell with Odyssey, from 0 to 1. A null field does not apply to the cell. Thing rows include forbidden if the thing can be forbidden. Door rows also include open, holdOpen and freePassage in door.")]
     public object GetCellsInfo(
         [ToolParameter(Description = "South-west cell x coordinate. This is the cell with the lowest x and the lowest z in the rectangle")] int x,
         [ToolParameter(Description = "South-west cell z coordinate. z grows north")] int z,

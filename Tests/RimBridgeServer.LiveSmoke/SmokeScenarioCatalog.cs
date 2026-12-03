@@ -6674,6 +6674,8 @@ internal static partial class SmokeScenarioCatalog
             doorCell = await FreeCellAsync("door_cell");
             var wallCell = await FreeCellAsync("wall_cell");
             var muffaloCell = await FreeCellAsync("muffalo_cell");
+            var itemCell = await FreeCellAsync("item_cell");
+            await SpawnAsync("Steel", itemCell);
             doorId = await SpawnAsync("Door", doorCell);
             await SpawnAsync("Wall", wallCell);
             // A Muffalo is a roaming animal. Of the vanilla doors, only an animal flap opens for a roaming animal.
@@ -6764,6 +6766,22 @@ internal static partial class SmokeScenarioCatalog
             // The game's door check does not read the forbidden state, so pawnCanOpen stays true.
             await ToggleDoorAsync("Allow");
             ExpectDoor(await RowAsync("door_forbidden", "Door", doorCell, pawnId: colonistId), false, true, false, true, true, "After Forbid");
+            var singleCell = await context.CallGameToolAsync(Step("door_single_cell"), "rimworld/get_cell_info", new { x = doorCell.X, z = doorCell.Z }, cancellationToken);
+            context.EnsureSucceeded(singleCell, "Inspecting the forbidden door cell");
+            var singleDoor = JsonNodeHelpers.ReadArray(singleCell.StructuredContent, "cell", "things").Single(row => JsonNodeHelpers.ReadString(row, "defName") == "Door");
+            ExpectDoor(singleDoor!, false, true, false, true, null, "In the single-cell reply");
+
+            var cellRange = await context.CallGameToolAsync(Step("door_cell_range"), "rimworld/get_cells_info", new { x = doorCell.X, z = doorCell.Z }, cancellationToken);
+            context.EnsureSucceeded(cellRange, "Inspecting the forbidden door in a cell range");
+            var compactDoor = JsonNodeHelpers.ReadArray(JsonNodeHelpers.ReadArray(cellRange.StructuredContent, "cells").Single(), "things").Single(row => JsonNodeHelpers.ReadString(row, "defName") == "Door");
+            ExpectDoor(compactDoor!, false, true, false, true, null, "In the cell range reply");
+
+            var item = await context.CallGameToolAsync(Step("item_single_cell"), "rimworld/get_cell_info", new { x = itemCell.X, z = itemCell.Z }, cancellationToken);
+            context.EnsureSucceeded(item, "Inspecting the steel cell");
+            var steel = JsonNodeHelpers.ReadArray(item.StructuredContent, "cell", "things").Single(row => JsonNodeHelpers.ReadString(row, "defName") == "Steel");
+            if (JsonNodeHelpers.ReadBoolean(steel, "forbidden") == null || JsonNodeHelpers.GetPath(steel, "door") != null)
+                throw new InvalidOperationException($"Steel must report forbidden state and omit door state: {steel?.ToJsonString()}");
+
             await ToggleDoorAsync("Allow");
             ExpectDoor(await RowAsync("door_allowed", "Door", doorCell), false, true, false, false, null, "After Allow");
 

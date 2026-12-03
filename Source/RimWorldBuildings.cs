@@ -65,7 +65,6 @@ internal static class RimWorldBuildings
     {
         var def = building.def;
         var trader = building.GetComp<CompPowerTrader>();
-        var door = building as Building_Door;
         var occupied = building.OccupiedRect();
         return new
         {
@@ -83,14 +82,22 @@ internal static class RimWorldBuildings
             maxHitPoints = def?.useHitPoints == true ? building.MaxHitPoints : (int?)null,
             powerOn = trader?.PowerOn,
             forbidden = building.GetComp<CompForbiddable>()?.Forbidden,
-            door = door == null ? null : new
-            {
-                open = door.Open,
-                holdOpen = door.HoldOpen,
-                freePassage = door.FreePassage,
-                // The game asks PawnCanOpen when a pawn wants to go through a shut door. A mod that locks doors can patch it.
-                pawnCanOpen = pawn == null ? (bool?)null : door.PawnCanOpen(pawn)
-            }
+            door = DescribeDoor(building, pawn)
+        };
+    }
+
+    internal static object DescribeDoor(Thing thing, Pawn pawn = null)
+    {
+        if (thing is not Building_Door door)
+            return null;
+
+        return new
+        {
+            open = door.Open,
+            holdOpen = door.HoldOpen,
+            freePassage = door.FreePassage,
+            // A lock mod can patch the same check that the game uses for a shut door.
+            pawnCanOpen = pawn == null ? (bool?)null : door.PawnCanOpen(pawn)
         };
     }
 }

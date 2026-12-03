@@ -738,7 +738,9 @@ internal static class RimWorldArchitect
             blueprintBuildDefName = blueprint?.BuildDef?.defName,
             frameBuildDefName = frame?.BuildDef?.defName,
             rotation = thing.def?.rotatable == true ? DescribeRotation(thing.Rotation) : null,
-            hitPoints = thing.HitPoints
+            hitPoints = thing.HitPoints,
+            forbidden = thing.TryGetComp<CompForbiddable>()?.Forbidden,
+            door = RimWorldBuildings.DescribeDoor(thing)
         };
     }
 
@@ -2151,7 +2153,9 @@ internal static class RimWorldArchitect
             isFrame = frame != null,
             frameBuildDefName = frame?.BuildDef?.defName,
             rotation = thing.def?.rotatable == true ? DescribeRotation(thing.Rotation) : null,
-            hitPoints = thing.HitPoints
+            hitPoints = thing.HitPoints,
+            forbidden = thing.TryGetComp<CompForbiddable>()?.Forbidden,
+            door = RimWorldBuildings.DescribeDoor(thing)
         };
     }
 
