@@ -1,0 +1,1 @@
+- Type into a text field that has a control name with `rimworld/set_text_field`, such as a search box or the save name field. Before, typed mode ended with a timeout on these fields when the call gave no `controlName`.

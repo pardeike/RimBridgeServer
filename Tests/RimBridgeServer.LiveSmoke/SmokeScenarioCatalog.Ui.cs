@@ -18,7 +18,7 @@ internal static partial class SmokeScenarioCatalog
         yield return new(UiWidgetFixtureScenarioName, new SmokeScenarioDefinition
         {
             Name = UiWidgetFixtureScenarioName,
-            Description = "Needs the test fixture. Open the fixture widget window and drive each control through the UI tools: tabs, subtle buttons and a row that click through an unlabelled invisible button, right clicks and modifier keys, a dropdown, two sliders, typed text in a text field and a text area, a control that reads Event.current itself, a key handler in the window contents, a scroll list whose clipped rows refuse a click, a disabled button and a checkbox. Verify each result in the fixture state.",
+            Description = "Needs the test fixture. Open the fixture widget window and drive each control through the UI tools: tabs, subtle buttons and a row that click through an unlabelled invisible button, right clicks and modifier keys, a dropdown, two sliders, typed text in a text field, two text fields with one control name and a text area, a control that reads Event.current itself, a key handler in the window contents, a scroll list whose clipped rows refuse a click, a disabled button and a checkbox. Verify each result in the fixture state.",
             RunAsync = RunUiWidgetFixtureAsync
         });
         yield return new(UiWindowSweepScenarioName, new SmokeScenarioDefinition
@@ -145,9 +145,22 @@ internal static partial class SmokeScenarioCatalog
             Expect(await StateAsync(), "listingSlider", "7.5", "Setting the listing slider");
 
             // Waylith focuses a text field by a hash of its screen rect, not by the IMGUI control id.
-            var field = Find(elements, element => JsonNodeHelpers.ReadString(element, "source") == "widgets.text_field", "text field");
+            var field = Find(elements, element => JsonNodeHelpers.ReadString(element, "source") == "widgets.text_field" && JsonNodeHelpers.ReadString(element, "valueText") == "field", "text field");
             await CallAsync("field_typed", "rimworld/set_text_field", new { targetId = ReadRequiredString(field, "targetId"), text = "abc", charsPerSecond = 30 }, "Typing into the text field");
             Expect(await StateAsync(), "field", "abc", "Typing into the text field");
+
+            // A field with a control name takes an id from its name on Waylith. The call gives no controlName.
+            var namedField = Find(elements, element => JsonNodeHelpers.ReadString(element, "source") == "widgets.text_field" && JsonNodeHelpers.ReadString(element, "valueText") == "named", "named text field");
+            await CallAsync("named_field_typed", "rimworld/set_text_field", new { targetId = ReadRequiredString(namedField, "targetId"), text = "abc", charsPerSecond = 30 }, "Typing into the named text field");
+            Expect(await StateAsync(), "namedField", "abc", "Typing into the named text field");
+
+            // The next field has the same control name as the named field. Waylith gives it an id of its own.
+            var repeatedField = Find(elements, element => JsonNodeHelpers.ReadString(element, "source") == "widgets.text_field" && JsonNodeHelpers.ReadString(element, "valueText") == "repeated", "text field with a repeated control name");
+            await CallAsync("repeated_field_typed", "rimworld/set_text_field", new { targetId = ReadRequiredString(repeatedField, "targetId"), text = "xyz", charsPerSecond = 30 }, "Typing into the text field with a repeated control name");
+            var repeatedState = await StateAsync();
+            Expect(repeatedState, "repeatedField", "xyz", "Typing into the text field with a repeated control name");
+            if (JsonNodeHelpers.GetPath(repeatedState, "namedField")?.ToString() != "abc")
+                throw new InvalidOperationException($"Typing into the text field with a repeated control name must not change the named text field: {repeatedState?.ToJsonString()}");
 
             var area = Find(elements, element => JsonNodeHelpers.ReadString(element, "source") == "gui.text_area", "text area");
             await CallAsync("area_instant", "rimworld/set_text_field", new { targetId = ReadRequiredString(area, "targetId"), text = "line one\nline two", mode = "instant" }, "Writing the text area");
