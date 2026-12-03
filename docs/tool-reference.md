@@ -728,7 +728,7 @@ Parameters:
 - `charsPerSecond` (`float`, `optional`, default `9f`): Approximate typing speed in characters per second for typed mode
 - `jitterPercent` (`int`, `optional`, default `35`): Random per-character timing variation in percent for typed mode, so the cadence reads as human
 - `clearFirst` (`bool`, `optional`, default `true`): Select the field's existing content before the first character in typed mode so the new text replaces it; false appends at the end of the existing text
-- `controlName` (`string`, `optional`, default `null`): Optional GUI control name of the field (GUI.SetNextControlName). When provided, focus goes through GUI.FocusControl; otherwise the field is focused through its IMGUI control id
+- `controlName` (`string`, `optional`, default `null`): Optional GUI control name of the field. If you give a name, the tool uses GUI.FocusControl. If you omit it, the tool focuses the target field when it draws.
 - `timeoutMs` (`int`, `optional`, default `0`): Maximum time to wait for completion. Zero derives a timeout from the text length and typing speed.
 
 ### `rimworld/press_key`

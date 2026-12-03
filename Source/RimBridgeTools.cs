@@ -786,7 +786,7 @@ public class RimBridgeTools
         [ToolParameter(Description = "Approximate typing speed in characters per second for typed mode")] float charsPerSecond = 9f,
         [ToolParameter(Description = "Random per-character timing variation in percent for typed mode, so the cadence reads as human")] int jitterPercent = 35,
         [ToolParameter(Description = "Select the field's existing content before the first character in typed mode so the new text replaces it; false appends at the end of the existing text")] bool clearFirst = true,
-        [ToolParameter(Description = "Optional GUI control name of the field (GUI.SetNextControlName). When provided, focus goes through GUI.FocusControl; otherwise the field is focused through its IMGUI control id")] string controlName = null,
+        [ToolParameter(Description = "Optional GUI control name of the field. If you give a name, the tool uses GUI.FocusControl. If you omit it, the tool focuses the target field when it draws.")] string controlName = null,
         [ToolParameter(Description = "Maximum time to wait for completion. Zero derives a timeout from the text length and typing speed.")] int timeoutMs = 0)
     {
         return InvokeAlias(Arguments((nameof(targetId), targetId), (nameof(text), text), (nameof(mode), mode), (nameof(charsPerSecond), charsPerSecond), (nameof(jitterPercent), jitterPercent), (nameof(clearFirst), clearFirst), (nameof(controlName), controlName), (nameof(timeoutMs), timeoutMs)));
