@@ -8,7 +8,7 @@ namespace RimBridgeServer;
 
 internal static class RimWorldBuildings
 {
-    public static object ListBuildingsResponse(string defName, string category, bool playerOnly, int offset)
+    public static object ListBuildingsResponse(string defName, string category, bool playerOnly, int offset, string pawnName = null, string pawnId = null)
     {
         if (Current.Game == null)
             return new { success = false, message = "No game is currently loaded" };
@@ -23,6 +23,18 @@ internal static class RimWorldBuildings
         if (string.IsNullOrEmpty(wantedCategory) == false
             && DefDatabase<DesignationCategoryDef>.AllDefsListForReading.Any(def => ArchitectDesignatorIds.CategoryMatches(wantedCategory, def.defName)) == false)
             return new { success = false, message = $"Unknown architect category '{category}'. Use an id from rimworld/list_architect_categories or a DesignationCategoryDef name." };
+        Pawn pawn = null;
+        if (string.IsNullOrWhiteSpace(pawnName) == false || string.IsNullOrWhiteSpace(pawnId) == false)
+        {
+            try
+            {
+                pawn = RimWorldState.ResolveCurrentMapPawn(pawnName, pawnId);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return new { success = false, message = ex.Message };
+            }
+        }
         var buildings = map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial)
             .OfType<Building>()
             .Where(building => string.IsNullOrEmpty(wantedDef) || string.Equals(building.def?.defName, wantedDef, StringComparison.OrdinalIgnoreCase))
@@ -31,7 +43,7 @@ internal static class RimWorldBuildings
             .OrderBy(building => building.def?.defName, StringComparer.Ordinal)
             .ThenBy(building => RimWorldState.GetThingId(building), StringComparer.Ordinal)
             .ToList();
-        var rows = ResponseBudget.TakePage(buildings, offset, DescribeBuilding, out var page);
+        var rows = ResponseBudget.TakePage(buildings, offset, building => DescribeBuilding(building, pawn), out var page);
 
         return new
         {
@@ -49,10 +61,11 @@ internal static class RimWorldBuildings
         return string.IsNullOrEmpty(categoryDefName) == false && ArchitectDesignatorIds.CategoryMatches(category, categoryDefName);
     }
 
-    private static object DescribeBuilding(Building building)
+    private static object DescribeBuilding(Building building, Pawn pawn)
     {
         var def = building.def;
         var trader = building.GetComp<CompPowerTrader>();
+        var door = building as Building_Door;
         var occupied = building.OccupiedRect();
         return new
         {
@@ -68,7 +81,16 @@ internal static class RimWorldBuildings
             factionIsPlayer = building.Faction?.IsPlayer ?? false,
             hitPoints = def?.useHitPoints == true ? building.HitPoints : (int?)null,
             maxHitPoints = def?.useHitPoints == true ? building.MaxHitPoints : (int?)null,
-            powerOn = trader?.PowerOn
+            powerOn = trader?.PowerOn,
+            forbidden = building.GetComp<CompForbiddable>()?.Forbidden,
+            door = door == null ? null : new
+            {
+                open = door.Open,
+                holdOpen = door.HoldOpen,
+                freePassage = door.FreePassage,
+                // The game asks PawnCanOpen when a pawn wants to go through a shut door. A mod that locks doors can patch it.
+                pawnCanOpen = pawn == null ? (bool?)null : door.PawnCanOpen(pawn)
+            }
         };
     }
 }

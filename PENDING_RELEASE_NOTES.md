@@ -1,1 +1,2 @@
 - Type into a text field that has a control name with `rimworld/set_text_field`, such as a search box or the save name field. Before, typed mode ended with a timeout on these fields when the call gave no `controlName`.
+- Report door state and forbidden state in `rimworld/list_buildings`. A door row has `door` with `open`, `holdOpen` and `freePassage`. The new `pawnName` and `pawnId` parameters add `door.pawnCanOpen`, which tells if that pawn can open the shut door. A building that can be forbidden has `forbidden`.
