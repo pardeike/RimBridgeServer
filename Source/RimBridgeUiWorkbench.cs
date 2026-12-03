@@ -748,26 +748,7 @@ internal static partial class RimBridgeUiWorkbench
                 case TextEntryPhase.FocusDown:
                 case TextEntryPhase.FocusUp:
                 {
-                    if (request.ControlName != null)
-                    {
-                        // Named controls get RimWorld's own programmatic focus
-                        // path: id-safe, and the owning mod's focused-control
-                        // checks keep working because the name is its own.
-                        GUI.FocusControl(request.ControlName);
-                        request.PhaseInjectedFrame = Time.frameCount;
-                        return new TextFieldPatchState
-                        {
-                            OwnsInjection = true,
-                            PhaseAtInjection = request.Phase
-                        };
-                    }
-
-                    // Without a control name from the caller, the field is
-                    // focused at its own draw rather than by a synthetic click:
-                    // the DoTextField prefix hands this draw's id to
-                    // GUIUtility.keyboardControl, or focuses the field by the
-                    // control name the game gave it. Unity's own
-                    // DetectFocusChange then runs the field's OnFocus.
+                    // Focus during the target field's own draw so repeated names identify distinct fields.
                     _focusNextTextField = true;
                     request.PhaseInjectedFrame = Time.frameCount;
                     return new TextFieldPatchState
@@ -944,14 +925,7 @@ internal static partial class RimBridgeUiWorkbench
     }
 
     private static bool FocusHeld(TextEntryRequest request)
-    {
-        if (GUIUtility.keyboardControl == 0)
-            return false;
-        if (request.ControlName != null)
-            return string.Equals(GUI.GetNameOfFocusedControl(), request.ControlName, StringComparison.Ordinal);
-
-        return GUIUtility.keyboardControl == request.CapturedKeyboardControl;
-    }
+        => request.CapturedKeyboardControl != 0 && GUIUtility.keyboardControl == request.CapturedKeyboardControl;
 
     // Waylith's GUI ignores the control id that DoTextField gets. Its text fields take focus by GUI.ControlIdFor, a hash
     // of the field's screen rect, unless the field has a control name. A named field takes an id from its name, and each
@@ -979,21 +953,22 @@ internal static partial class RimBridgeUiWorkbench
             return;
 
         _focusNextTextField = false;
-        if (WaylithNextControlName?.GetValue(null) is string controlName)
+        var requestedName = _pendingText?.ControlName;
+        var drawnName = WaylithNextControlName?.GetValue(null) as string;
+        if (!string.IsNullOrEmpty(drawnName)
+            && (requestedName == null || string.Equals(requestedName, drawnName, StringComparison.Ordinal))
+            && WaylithPendingFocusName != null)
         {
-            // GUI.FocusControl focuses the first field in the window that has the name. The rows of a trade dialog give
-            // all their count fields one name, so this field takes the focus as it takes the name.
-            if (WaylithPendingFocusName != null)
-            {
-                WaylithPendingFocusName.SetValue(null, controlName);
-                return;
-            }
+            // Waylith gives the focus to this draw when it consumes its name.
+            WaylithPendingFocusName.SetValue(null, drawnName);
+            return;
+        }
 
-            if (controlName.Length > 0)
-            {
-                GUI.FocusControl(controlName);
-                return;
-            }
+        var fallbackName = requestedName ?? drawnName;
+        if (!string.IsNullOrEmpty(fallbackName))
+        {
+            GUI.FocusControl(fallbackName);
+            return;
         }
 
         GUIUtility.keyboardControl = WaylithTextFieldId?.Invoke(position) ?? controlId;

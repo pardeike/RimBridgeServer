@@ -162,6 +162,17 @@ internal static partial class SmokeScenarioCatalog
             if (JsonNodeHelpers.GetPath(repeatedState, "namedField")?.ToString() != "abc")
                 throw new InvalidOperationException($"Typing into the text field with a repeated control name must not change the named text field: {repeatedState?.ToJsonString()}");
 
+            await CallAsync("repeated_field_explicit_name", "rimworld/set_text_field", new
+            {
+                targetId = ReadRequiredString(repeatedField, "targetId"),
+                controlName = "RimBridgeFixtureNamedField",
+                text = "explicit",
+                charsPerSecond = 30
+            }, "Typing into the second field with an explicit shared name");
+            repeatedState = await StateAsync();
+            Expect(repeatedState, "repeatedField", "explicit", "Typing with an explicit shared name");
+            Expect(repeatedState, "namedField", "abc", "Leaving the first field unchanged");
+
             var area = Find(elements, element => JsonNodeHelpers.ReadString(element, "source") == "gui.text_area", "text area");
             await CallAsync("area_instant", "rimworld/set_text_field", new { targetId = ReadRequiredString(area, "targetId"), text = "line one\nline two", mode = "instant" }, "Writing the text area");
             Expect(await StateAsync(), "area", "line one\nline two", "Writing the text area");
