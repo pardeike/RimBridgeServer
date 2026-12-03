@@ -151,6 +151,8 @@ public sealed class FixtureTools
             listingSlider = FixtureWidgetState.ListingSlider,
             area = FixtureWidgetState.Area,
             field = FixtureWidgetState.Field,
+            namedField = FixtureWidgetState.NamedField,
+            repeatedField = FixtureWidgetState.RepeatedField,
             customClicks = FixtureWidgetState.CustomClicks,
             customButton = FixtureWidgetState.CustomButton,
             customShift = FixtureWidgetState.CustomShift,

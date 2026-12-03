@@ -762,9 +762,11 @@ internal static partial class RimBridgeUiWorkbench
                         };
                     }
 
-                    // Unnamed fields are focused by control id rather than a
-                    // synthetic click: the DoTextField prefix hands this draw's
-                    // id to GUIUtility.keyboardControl, and Unity's own
+                    // Without a control name from the caller, the field is
+                    // focused at its own draw rather than by a synthetic click:
+                    // the DoTextField prefix hands this draw's id to
+                    // GUIUtility.keyboardControl, or focuses the field by the
+                    // control name the game gave it. Unity's own
                     // DetectFocusChange then runs the field's OnFocus.
                     _focusNextTextField = true;
                     request.PhaseInjectedFrame = Time.frameCount;
@@ -952,13 +954,23 @@ internal static partial class RimBridgeUiWorkbench
     }
 
     // Waylith's GUI ignores the control id that DoTextField gets. Its text fields take focus by GUI.ControlIdFor, a hash
-    // of the field's screen rect, unless the field has a control name. Unity uses the control id.
+    // of the field's screen rect, unless the field has a control name. A named field takes an id from its name, and each
+    // field that repeats a name in one window takes an id of its own. The name waits in GUI._nextControlName until the
+    // field draws. The field that takes the name in GUI._pendingFocusName also takes the focus. Unity uses the control id.
     private static readonly Func<Rect, int> WaylithTextFieldId = CreateWaylithTextFieldId();
+    private static readonly FieldInfo WaylithNextControlName = CreateWaylithNameField("_nextControlName");
+    private static readonly FieldInfo WaylithPendingFocusName = CreateWaylithNameField("_pendingFocusName");
 
     private static Func<Rect, int> CreateWaylithTextFieldId()
     {
         var method = AccessTools.Method(typeof(GUI), "ControlIdFor", [typeof(Rect)]);
         return method == null || method.ReturnType != typeof(int) ? null : AccessTools.MethodDelegate<Func<Rect, int>>(method);
+    }
+
+    private static FieldInfo CreateWaylithNameField(string name)
+    {
+        var field = AccessTools.Field(typeof(GUI), name);
+        return field == null || !field.IsStatic || field.IsInitOnly || field.IsLiteral || field.FieldType != typeof(string) ? null : field;
     }
 
     public static void FocusPendingTextField(int controlId, Rect position)
@@ -967,6 +979,23 @@ internal static partial class RimBridgeUiWorkbench
             return;
 
         _focusNextTextField = false;
+        if (WaylithNextControlName?.GetValue(null) is string controlName)
+        {
+            // GUI.FocusControl focuses the first field in the window that has the name. The rows of a trade dialog give
+            // all their count fields one name, so this field takes the focus as it takes the name.
+            if (WaylithPendingFocusName != null)
+            {
+                WaylithPendingFocusName.SetValue(null, controlName);
+                return;
+            }
+
+            if (controlName.Length > 0)
+            {
+                GUI.FocusControl(controlName);
+                return;
+            }
+        }
+
         GUIUtility.keyboardControl = WaylithTextFieldId?.Invoke(position) ?? controlId;
     }
 

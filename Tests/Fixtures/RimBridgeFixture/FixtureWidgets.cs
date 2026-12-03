@@ -21,6 +21,8 @@ public static class FixtureWidgetState
     public static float ListingSlider = 2f;
     public static string Area = "first line";
     public static string Field = "field";
+    public static string NamedField = "named";
+    public static string RepeatedField = "repeated";
     public static int CustomClicks;
     public static int CustomButton = -1;
     public static bool CustomShift;
@@ -45,6 +47,8 @@ public static class FixtureWidgetState
         ListingSlider = 2f;
         Area = "first line";
         Field = "field";
+        NamedField = "named";
+        RepeatedField = "repeated";
         CustomClicks = 0;
         CustomButton = -1;
         CustomShift = false;
@@ -173,6 +177,14 @@ public sealed class Dialog_FixtureWidgets : Window
     private void DrawRightColumn(Rect column)
     {
         FixtureWidgetState.Field = Widgets.TextField(NextRow(ref column), FixtureWidgetState.Field);
+
+        // A field with a control name, as the game gives its search boxes and the save name field. The second field has
+        // the same control name, as the count fields in the rows of a trade dialog have.
+        GUI.SetNextControlName("RimBridgeFixtureNamedField");
+        FixtureWidgetState.NamedField = Widgets.TextField(NextRow(ref column), FixtureWidgetState.NamedField);
+        GUI.SetNextControlName("RimBridgeFixtureNamedField");
+        FixtureWidgetState.RepeatedField = Widgets.TextField(NextRow(ref column), FixtureWidgetState.RepeatedField);
+
         FixtureWidgetState.Area = Widgets.TextArea(NextRow(ref column, 70f), FixtureWidgetState.Area);
 
         // A control that reads Event.current itself, as many mods do. No widget call registers it.
