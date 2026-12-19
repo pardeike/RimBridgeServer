@@ -170,7 +170,7 @@ public sealed class SomeModBridgeTools
 
         var shot = await ctx.Tools.CallAsync(
             screenshotTool.Id,
-            new { fileName = "somemod-pose-01", cellX = 100, cellZ = 100, paddingCells = 2 },
+            new { fileName = "somemod-pose-01", x = 100, z = 100, paddingCells = 2 },
             cancellationToken: cancellationToken);
 
         manifest.assertions.Add(RimBridgeEvidence.ToolSucceeded("capture screenshot", shot));
