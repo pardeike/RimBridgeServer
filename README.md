@@ -470,8 +470,9 @@ Mod version 2.4.0 adds 1.7 support while retaining the published 1.6 runtime fil
 The host ships the published SDK 2.0.0 DLL independently of the server version.
 Companions reference `RimBridgeServer.Sdk, Version=2.0.0.0` and do not bundle their own SDK copy.
 
-Run `scripts/build-mod.sh --test` to build, create the public ZIP, and run local unit and isolated installer tests.
-This command clears inherited deployment settings.
+Run `env -u RIMWORLD_MOD_DIR ./scripts/build-quiet.sh` to build, create the public ZIP, and run local unit and isolated installer tests.
+With `RIMWORLD_MOD_DIR` set, the same command deploys.
+`scripts/build-mod.sh --test` clears inherited deployment settings.
 The verified public ZIP is `artifacts/package/RimBridgeServer.zip`.
 Run `scripts/deploy-local-mod.sh --mods-dir /path/to/RimWorld/Mods` for the normal guarded build/install/ZIP workflow.
 The existing exact `--target-dir` and `--zip-path` interfaces remain available.

@@ -98,7 +98,7 @@ mkdir -p "$(dirname "$LOG_PATH")"
 exec 3>&1
 exec >"$LOG_PATH" 2>&1
 STEP="build and deploy"
-trap 'workflow_status=$?; if [[ $workflow_status -eq 0 ]]; then echo ok >&3; else echo "$STEP failed" >&3; tail -n 12 "$LOG_PATH" >&3; echo "Full log: $LOG_PATH" >&3; fi' EXIT
+trap 'workflow_status=$?; if [[ $workflow_status -eq 0 ]]; then echo ok >&3; else echo "Failed: $STEP (exit $workflow_status). Log: $LOG_PATH" >&3; tail -n 25 "$LOG_PATH" >&3; fi' EXIT
 WORKFLOW_CHILD=""
 cancel_workflow() {
 	if [[ -n "$WORKFLOW_CHILD" ]]; then

@@ -12,7 +12,10 @@ Start here before making non-trivial changes:
 
 ## Working Rules
 
-- Use the quiet `scripts/build-mod.sh [--test]` and `scripts/deploy-local-mod.sh --mods-dir <active Mods folder> [--test]` commands for routine work. Full logs are in `artifacts/logs`; successful workflows print exactly `ok`, and failures report the step/log with a nonzero exit code.
+- Run `env -u RIMWORLD_MOD_DIR ./scripts/build-quiet.sh` for the local Release build and all checks. It never deploys.
+- Set `RIMWORLD_MOD_DIR` to the RimWorld 1.7 `Mods` directory to also deploy and create the ZIP. A running game stops the deployment.
+- The command prints `ok`, or the failed step and the log path.
+- It calls `scripts/build-mod.sh --test`, or `scripts/deploy-local-mod.sh` for a deployment. Use those scripts directly for a build without tests, `--mods-dir`, `--target-dir` or `--zip-path`.
 - The normal build also produces and verifies `artifacts/package/RimBridgeServer.zip`. The public ZIP uses the pinned published legacy payload. Local installation preserves existing 1.6 files in place even when their bytes differ. Missing or extra legacy files, mismatched shared frozen resources, symlinks, a running game, or unknown process status stop installation.
 - Build after C#, project or dependency changes; add `--test` when test projects are affected. Deployment verifies installed and ZIP DLLs against build bytes and keeps test companions outside the player mod ZIP.
 - Some live scenarios need the test fixture mod in `Tests/Fixtures/RimBridgeFixture`. Install it into a test game with `scripts/deploy-live-fixture.sh --mods-dir <absolute test Mods folder>` and activate `brrainz.rimbridgefixture` there. Never install it in a real game. The harness build compiles it.
