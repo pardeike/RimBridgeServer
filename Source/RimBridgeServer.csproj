@@ -68,10 +68,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.4990-unstable" GeneratePathProperty="true" />
+		<PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.5021-unstable" GeneratePathProperty="true" />
 		<PackageReference Include="Lib.GAB" Version="$(LibGabPackageVersion)" />
 		<PackageReference Include="RimBridgeServer.Sdk" Version="$(RimBridgeServerSdkVersion)" />
-		<PackageReference Include="Lib.Harmony.Ref" Version="3.0.0-rc.5" ExcludeAssets="runtime" />
+		<PackageReference Include="Lib.Harmony.Ref" Version="3.0.0-rc.8" ExcludeAssets="runtime" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 		<PackageReference Include="TaskPubliciser" Version="1.0.3" PrivateAssets="all" ExcludeAssets="runtime" />
 	</ItemGroup>

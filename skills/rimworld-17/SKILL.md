@@ -116,8 +116,8 @@ build, not permission to change the player's setup.
   `1.7/Defs/ShaderDefs` and GLSL in `1.7/Shaders`. Keep older version folders
   frozen and byte-identical. If a shared resource changes for 1.7, move or
   duplicate it into `1.7/` instead of editing it in place.
-- Reference game assemblies with `Krafs.Rimworld.Ref` `1.7.4990-unstable` and
-  Harmony with `Lib.Harmony.Ref` `3.0.0-rc.5` from NuGet.org. Restrict
+- Reference game assemblies with `Krafs.Rimworld.Ref` `1.7.5021-unstable` and
+  Harmony with `Lib.Harmony.Ref` `3.0.0-rc.8` from NuGet.org. Restrict
   `NuGet.Config` to nuget.org.
 - On macOS, the 1.7 Mods folder is the outer installation `Mods` directory beside
   `RimWorld.app`. Do not select the older `RimWorldMac.app/Mods` alias.
